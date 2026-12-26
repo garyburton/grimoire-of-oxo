@@ -43,7 +43,7 @@ tick-for-tick and checked against the browser's own code (`app/tests/verify.sh`)
 | **PLAY** | Play / Stop (restarts from step 0 and fires step 0 at once) |
 | **GLO** | **Bind the Spell** — freeze the pattern (the games play on, nothing is written) |
 | **HOME** | **Banish** — clear hits, notes and wins; a fresh Connect Four |
-| **SEQ** | Which board the keys play on: OXO ↔ TUNE (its border is red; the LED is lit for TUNE) |
+| **SEQ** | Which board the keys play on: OXO ↔ TUNE (a red rule marks it; the LED is lit for TUNE) |
 | **keys 0–8 / 0–6** | OXO: choose square 1–9 (row-major). TUNE: choose column 1–7. Playing: force the next move; stopped: play it now (TUNE writes the next step) |
 | **FX / ENV / LFO / EDIT** | Audition Beep / Snare / Kick / Tune |
 | **SAVE** | Store the settings and the pattern |
@@ -52,11 +52,17 @@ tick-for-tick and checked against the browser's own code (`app/tests/verify.sh`)
 
 ![OXO-48K playing: the witches at the table, the boards, the step grid and the 1-bit scope](app/docs/img/screen-main.png)
 
-A parchment page: the title; the witches, moon and candle above the table; the Noughts and
-Crosses board (left) and the Connect Four board (right) on it; the line of messages ("AGATHA
-PONDERS", "NOTE C, REL 3"); the 4 × 16 step grid (Beep, Snare, Kick, Tune) with the current step
-outlined; the scope of the beeper's last 1440 bits; and the six values plus the win counters
-(A = Agatha, M = Morwen, D = draws) in the footer.
+The browser app's own art at 240 × 240 (parchment, witches, IM Fell lettering), with its arm animation and
+flaring candle. `tools/art/` regenerates `app/art.h` from the original HTML:
+
+```bash
+python3 tools/art/make_page.py            # page.html from reference/*.html
+# tools/art/capture.py, run inside browser-harness: screenshots it at 4x
+base/.venv/bin/python tools/art/pack.py   # -> app/art.h
+```
+
+IM Fell English is under the SIL Open Font License (`tools/art/fonts/OFL.txt`). Knob values show on the message
+line when turned.
 
 ## Build & test
 
@@ -67,7 +73,7 @@ source /opt/data/emsdk/emsdk_env.sh       # emscripten, for --web
 
 ./build.sh --host                         # host simulator   → app/build/host/oxo_host
 ./build.sh --web                          # browser emulator → app/build/emu/
-./build.sh --release 0.1                  # device package   → app/build/oxo-0.1.fwsc
+./build.sh --release 0.2                  # device package   → app/build/oxo-0.2.fwsc
 ```
 
 Tests:
@@ -83,8 +89,8 @@ rendered beeper samples against the browser's `Beeper` (mean residual 1 LSB).
 
 ## Status
 
-v0.1 — the port: the beeper engine, both games and their pattern, the panel mapping and the
+v0.2 — the original art and arm animation on screen. v0.1 was the port: the beeper engine, both games and their pattern, the panel mapping and the
 parchment page. Host tests and the browser-engine fidelity check pass; host, web and device
-builds verified. **Not yet flashed** — the device package is verified by the build checks only.
+builds verified.
 
 Built on fm1-base (Charles Vestal) and felucca-bsp. MPL-2.0.

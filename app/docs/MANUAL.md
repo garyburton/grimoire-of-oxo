@@ -48,26 +48,17 @@ firmware back. For details, see felucca-bsp's `tools/fm1_rescue.sh`.
 
 ## 2. The screen
 
-- **Title**: GRIMOIRE OF OXO-48K on parchment.
-- **The witches** (top): Agatha in her black hat with a red band and ochre hair, Morwen in her tall
-  hat with an ochre band, cream hair and plum robe, between them a crescent moon, stars, a bat and
-  the candle. The candle's flame flares while the current step has a hit or a note.
-- **The table**: the **Noughts and crosses board** on the left (3 × 3; X in red, O in ink; the
-  winning cells turn gold) and the **Connect Four board** on the right (7 columns × 6 rows; Agatha
-  drops red discs, Morwen ochre; the last disc is ringed). The board the keys play on has a red
-  border. A witch's arm reaches for every new mark and disc.
-- **The messages**: the left says whose turn it is ("AGATHA PONDERS"), a result ("AGATHA WINS:
-  BEEP") or "PRESS PLAY TO WAKE"; the right describes the last Connect Four disc ("NOTE C, REL 3",
-  "AGATHA JOINS FOUR") or "ROW=NOTE COL=RELEASE".
-- **The step grid**: four rows — BEEP, SNARE, KICK, TUNE — and 16 steps. A filled cell is a hit (or a
-  melody note on the TUNE row). Every fourth step is marked. The step being played is outlined in red.
-- **The scope**: the beeper's last 1440 bits, only ever 0 or 1.
-- **The footer**: `112 BPM  CUN 60%  KEYS OXO  A0 M0 D0` — tempo, Cunning, which board the keys
-  play on, and the win counters (Agatha, Morwen, draws). The second line is the four K knobs:
-  `K1 MRK 1  K2 DSC 2  K3 HIT 10  K4 NOT 8` — steps per mark, steps per disc, drum hits kept, notes
-  kept.
-- A control you move shows what it did for a moment in red on the messages line (e.g. "TEMPO 120",
-  "BIND THE SPELL ON").
+The page is the browser app's own art, at 240 × 240: its witches, moon, candle and parchment, lettered in IM Fell.
+
+- **The witches**: Agatha on the left, Morwen on the right. Their arms rest at the table edge and sweep out to
+  each mark and disc they place. The candle's flame flares while the current step has a hit or a note.
+- **The table**: Noughts and crosses on the left (winning cells turn gold), Connect Four on the right (the last
+  disc is ringed). A red rule under a board shows that the keys play on it.
+- **The messages**: whose turn it is or who won, and the last Connect Four note and release. A control you move
+  shows its new value here, in red, for a moment.
+- **The key**: how often Agatha has won (beep), Morwen has won (snare) and the games were drawn (kick).
+- **The pattern**: Beep, Snare, Kick and Tune across 16 steps; the step now playing is outlined.
+- **The scope**: the beeper bit, which is only ever 0 or 1.
 
 ![OXO-48K playing: Agatha wins with a beep, the winning line gold, an arm reaching for a disc](img/screen-playing.png "Agatha wins a game of noughts and crosses: a beep")
 
@@ -86,7 +77,7 @@ firmware back. For details, see felucca-bsp's `tools/fm1_rescue.sh`.
 | PLAY | Play / Stop. Starting resets to step 0 and fires step 0 at once (the first move and note sound immediately) |
 | GLO | **Bind the Spell**: freezes the pattern (the LED is lit while bound). The games go on and the wins count, but no hits or notes are written |
 | HOME | **Banish**: clears the hits, the notes and the win counters, and starts a fresh Connect Four game (the Noughts and Crosses game in progress is left alone) |
-| SEQ | Which board the keys play on: OXO (Noughts and crosses squares) or TUNE (Connect Four columns). The board has a red border, and the SEQ LED is lit for TUNE |
+| SEQ | Which board the keys play on: OXO (Noughts and crosses squares) or TUNE (Connect Four columns). The board has a red rule under it, and the SEQ LED is lit for TUNE |
 | the keys | **OXO** (keys 0–8, F3 upward): square 1–9, row-major. **TUNE** (keys 0–6): column 1–7. While **playing**: the press chooses the next move (the witch plays that square or drops in that column at her next turn). While **stopped**: the move is played at once — in OXO the winner's hit is written at the next step, in TUNE the note is written at the next step (the entry cursor) and auditioned |
 | FX / ENV / LFO / EDIT | Audition **Beep** / **Snare** / **Kick** / **Tune** (the last melody note, or row 0 / column 2 if there is none) |
 | SAVE | Store the settings and the pattern (the LED is lit while something has changed since the last save) |
@@ -177,9 +168,9 @@ the same, with your own screen reader or its built-in voice.
 - **No sound.** Check the FM-1's volume and MASTER. Press PLAY: stopped, the app is silent apart
   from auditions (FX, ENV, LFO, EDIT). While playing, the candle flares on sounding steps and the
   scope shows the 1-bit signal.
-- **Nothing is written to the pattern.** Bind the Spell (GLO) may be on: the message says "BOUND".
+- **Nothing is written to the pattern.** Bind the Spell (GLO) may be on: the message says "(bound)".
   Press GLO again. Or *hits kept* / *notes kept* are small and old hits were trimmed.
-- **The keys do nothing.** They play on the board named in the footer (`KEYS OXO` or `KEYS TUNE`)
+- **The keys do nothing.** They play on the board with the red rule under it (SEQ says which when you press it)
   and only on free squares (OXO) or columns that are not full (TUNE). Press SEQ to switch boards.
 - **The pattern is frozen but the game continues.** That is Bind the Spell: the witches keep
   playing and the win counters keep counting while the pattern is held.

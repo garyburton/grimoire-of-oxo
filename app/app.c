@@ -450,103 +450,259 @@ static void input(void)
 void app_input_only(void) { input(); }
 
 /* ------------------------------------------------------------------ screen --- */
-/* the browser's palette, on parchment */
+/* The page is the browser app's own art (art.h, made by tools/art): a static background, and on it the marks,
+ * discs, flame, text, pattern, scope and the two witches' arms. */
+#include "art.h"
+
 #define C_PAPER   RGB(232, 214, 168)
-#define C_PAPER_L RGB(248, 236, 206)
-#define C_PAPER_D RGB(201, 165, 100)
-#define C_WOOD    RGB(182, 138, 82)
-#define C_WOOD_D  RGB(138, 103, 48)
 #define C_INK     RGB(43, 26, 14)
 #define C_RED     RGB(142, 31, 18)
-#define C_RED_L   RGB(179, 58, 34)
-#define C_OCHRE   RGB(197, 138, 28)
-#define C_OCHRE_L RGB(227, 176, 74)
-#define C_PLUM    RGB(92, 35, 80)
 #define C_GREEN   RGB(63, 90, 34)
-#define C_GOLD    RGB(217, 164, 65)
-#define C_GRAIN   RGB(160, 120, 66)
+#define C_PLUM    RGB(92, 35, 80)
+#define C_HAND    RGB(232, 214, 168)
 
-#define NC_X0 14
-#define NC_Y0 68
-#define NC_CELL 18
-#define C4_X0 149
-#define C4_Y0 64
-#define C4_CW 11
-#define C4_CH 10
+#define GRID_X 27
+#define GRID_Y 205
+#define SCOPE_HI 233
+#define SCOPE_LO 236
 
-static void fill_tri_v(int32_t cx, int32_t top, int32_t base_y, int32_t half, uint16_t c)
+/* a (0..255) of colour c over the canvas pixel */
+static void blend(int32_t x, int32_t y, uint16_t c, uint32_t a)
 {
-    int32_t y, hgt = base_y - top;
-    for (y = top; y <= base_y; y++) {
-        int32_t h = hgt > 0 ? (half * (y - top) + hgt / 2) / hgt : 0;
-        cv_rect(cx - h, y, 2 * h + 1, 1, c);
-    }
-}
-
-static void fill_nose(int32_t base_x, int32_t tip_x, int32_t cy, int32_t half, uint16_t c)
-{
-    int32_t len = tip_x - base_x, ad = len < 0 ? -len : len, i;
-    if (!ad)
+    uint32_t i, d, r, g, b;
+    if ((uint32_t)x >= 240u || (uint32_t)y >= 240u || !a)
         return;
-    for (i = 0; i <= ad; i++) {
-        int32_t x = base_x + (len < 0 ? -i : i);
-        int32_t h = (half * (ad - i) + ad / 2) / ad;
-        cv_rect(x, cy - h, 1, 2 * h + 1, c);
+    i = (uint32_t)y * 240u + (uint32_t)x;
+    if (a < 252u) {
+        d = swap16(cv_px[i]);
+        r = (((c >> 11) & 31u) * a + ((d >> 11) & 31u) * (255u - a) + 127u) / 255u;
+        g = (((c >> 5) & 63u) * a + ((d >> 5) & 63u) * (255u - a) + 127u) / 255u;
+        b = ((c & 31u) * a + (d & 31u) * (255u - a) + 127u) / 255u;
+        c = (uint16_t)((r << 11) | (g << 5) | b);
+    }
+    cv_px[i] = swap16(c);
+}
+
+static void sprite(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t *c, const uint8_t *a)
+{
+    int32_t i, j;
+    for (j = 0; j < h; j++)
+        for (i = 0; i < w; i++)
+            blend(x + i, y + j, c[j * w + i], a[j * w + i]);
+}
+#define SPRITE_AT(n, cx, cy) sprite((cx) - SPR_##n##_W / 2, (cy) - SPR_##n##_H / 2, SPR_##n##_W, SPR_##n##_H, \
+                                    SPR_##n##_C, SPR_##n##_A)
+
+/* ---- the lettering: IM Fell, italic for the messages, small capitals for the counts */
+typedef struct {
+    const uint8_t *w, *a;
+    const uint16_t *o;
+    uint8_t h;
+} fell_t;
+static const fell_t FELL_IT = {FELL_IT_W, FELL_IT_A, FELL_IT_O, FELL_IT_H};
+static const fell_t FELL_SC = {FELL_SC_W, FELL_SC_A, FELL_SC_O, FELL_SC_H};
+
+static uint32_t fell_index(char ch)
+{
+    uint8_t c = (uint8_t)ch;
+    if (c == 0xBDu)
+        return 95u;
+    return c >= 32u && c < 127u ? c - 32u : 0u;
+}
+
+static int32_t fell_w(const fell_t *f, const char *s)
+{
+    int32_t n = 0;
+    for (; *s; s++)
+        n += f->w[fell_index(*s)];
+    return n;
+}
+
+static int32_t fell_text(int32_t x, int32_t y, const fell_t *f, const char *s, uint16_t col)
+{
+    for (; *s; s++) {
+        uint32_t g = fell_index(*s);
+        int32_t gw = f->w[g] + 2, i, j;
+        const uint8_t *a = f->a + f->o[g];
+        for (j = 0; j < f->h; j++)
+            for (i = 0; i < gw; i++)
+                blend(x + i - 1, y + j, col, a[j * gw + i]);
+        x += f->w[g];
+    }
+    return x;
+}
+
+/* ---- anti-aliased polygons, for the arms: 4 sub-rows a pixel row, exact ends along x */
+#define POLY_MAX 40
+typedef struct {
+    float x[POLY_MAX], y[POLY_MAX];
+    int n;
+} poly_t;
+
+static void poly_add(poly_t *p, float x, float y)
+{
+    if (p->n < POLY_MAX) {
+        p->x[p->n] = x;
+        p->y[p->n] = y;
+        p->n++;
     }
 }
 
-static void fill_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+static void poly_fill(const poly_t *p, uint16_t col, uint32_t opacity)
 {
-    int32_t dy, w;
-    for (dy = -r; dy <= r; dy++) {
-        w = (int32_t)(fm_sqrtf((float)(r * r - dy * dy)) + 0.2f);
-        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, c);
+    float ymin = p->y[0], ymax = p->y[0], cov[240];
+    int y, i, sub;
+    for (i = 1; i < p->n; i++) {
+        ymin = p->y[i] < ymin ? p->y[i] : ymin;
+        ymax = p->y[i] > ymax ? p->y[i] : ymax;
     }
-}
-
-static void ring_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
-{
-    int32_t dy;
-    for (dy = -r; dy <= r; dy++) {
-        int32_t v = r * r - dy * dy;
-        int32_t w = v > 0 ? (int32_t)(fm_sqrtf((float)v) + 0.3f) : 0;
-        if (dy == -r || dy == r)
-            cv_rect(cx - w, cy + dy, 2 * w + 1, 1, c);
-        else {
-            cv_rect(cx - w, cy + dy, 1, 1, c);
-            cv_rect(cx + w, cy + dy, 1, 1, c);
+    for (y = (int)fm_floorf(ymin); y <= (int)ymax; y++) {
+        int lo = 240, hi = -1;
+        if (y < 0 || y >= 240)
+            continue;
+        memset(cov, 0, sizeof cov);
+        for (sub = 0; sub < 4; sub++) {
+            float sy = (float)y + ((float)sub + 0.5f) * 0.25f, xs[POLY_MAX];
+            int n = 0, j;
+            for (i = 0; i < p->n; i++) {
+                int k = i + 1 == p->n ? 0 : i + 1;
+                float y0 = p->y[i], y1 = p->y[k];
+                if ((y0 <= sy && y1 > sy) || (y1 <= sy && y0 > sy)) {
+                    float v = p->x[i] + (sy - y0) / (y1 - y0) * (p->x[k] - p->x[i]);
+                    for (j = n; j > 0 && xs[j - 1] > v; j--)
+                        xs[j] = xs[j - 1];
+                    xs[j] = v;
+                    n++;
+                }
+            }
+            for (i = 0; i + 1 < n; i += 2) {
+                float a = fm_clampf(xs[i], 0.0f, 239.99f), b = fm_clampf(xs[i + 1], 0.0f, 239.99f);
+                int x0 = (int)a, x1 = (int)b, x;
+                if (b <= a)
+                    continue;
+                if (x0 == x1)
+                    cov[x0] += (b - a) * 0.25f;
+                else {
+                    cov[x0] += ((float)(x0 + 1) - a) * 0.25f;
+                    for (x = x0 + 1; x < x1; x++)
+                        cov[x] += 0.25f;
+                    cov[x1] += (b - (float)x1) * 0.25f;
+                }
+                lo = x0 < lo ? x0 : lo;
+                hi = x1 > hi ? x1 : hi;
+            }
         }
+        for (i = lo; i <= hi; i++)
+            blend(i, y, col, (uint32_t)(fm_clampf(cov[i], 0.0f, 1.0f) * (float)opacity));
     }
 }
 
-static void fill_trap(int32_t y0, int32_t y1, int32_t xl0, int32_t xr0, int32_t xl1, int32_t xr1, uint16_t c)
+static void line_aa(float x0, float y0, float x1, float y1, float w, uint16_t col, uint32_t opacity)
 {
-    int32_t y, h = y1 - y0;
-    for (y = y0; y <= y1; y++) {
-        int32_t t = y - y0;
-        int32_t d = h > 0 ? h : 1;
-        int32_t xl = xl0 + ((xl1 - xl0) * t) / d;
-        int32_t xr = xr0 + ((xr1 - xr0) * t) / d;
-        cv_rect(xl, y, xr - xl + 1 >= 1 ? xr - xl + 1 : 1, 1, c);
+    float dx = x1 - x0, dy = y1 - y0, len = fm_sqrtf(dx * dx + dy * dy), nx, ny;
+    poly_t p;
+    if (len < 0.01f)
+        return;
+    nx = -dy / len * w * 0.5f;
+    ny = dx / len * w * 0.5f;
+    p.n = 0;
+    poly_add(&p, x0 + nx, y0 + ny);
+    poly_add(&p, x1 + nx, y1 + ny);
+    poly_add(&p, x1 - nx, y1 - ny);
+    poly_add(&p, x0 - nx, y0 - ny);
+    poly_fill(&p, col, opacity);
+}
+
+static void poly_stroke(const poly_t *p, float w, uint16_t col, uint32_t opacity)
+{
+    int i;
+    for (i = 0; i < p->n; i++) {
+        int k = i + 1 == p->n ? 0 : i + 1;
+        line_aa(p->x[i], p->y[i], p->x[k], p->y[k], w, col, opacity);
     }
 }
 
-static void star4(int32_t x, int32_t y, int32_t s, uint16_t c)
+static void poly_quad(poly_t *p, float cx, float cy, float x1, float y1)
 {
-    cv_rect(x - s, y, 2 * s + 1, 1, c);
-    cv_rect(x, y - s, 1, 2 * s + 1, c);
-}
-
-static void thick_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t w)
-{
-    int32_t i;
-    for (i = 0; i < w; i++) {
-        cv_line(x0 + i, y0, x1 + i, y1, c);
-        cv_line(x0, y0 + i, x1, y1 + i, c);
+    float x0 = p->x[p->n - 1], y0 = p->y[p->n - 1];
+    int i;
+    for (i = 1; i <= 12; i++) {
+        float t = (float)i / 12.0f, u = 1.0f - t;
+        poly_add(p, u * u * x0 + 2.0f * u * t * cx + t * t * x1, u * u * y0 + 2.0f * u * t * cy + t * t * y1);
     }
 }
 
-static int step_has_event(uint8_t s)
+/* ---- the arms: the browser's moveArms(), in screen pixels (0.3 a unit of its 800 x 300 scene, top at y 13) */
+#define ARM_K 0.3f
+static struct {
+    float x, y;
+} hand[2];
+static uint32_t hand_at;                  /* when they last moved */
+static uint8_t hand_init, hand_busy;
+
+static void arms_move(void)
+{
+    uint32_t now = plat_ms(), dt = now - hand_at;
+    float ease;
+    int w;
+    hand_at = now;
+    dt = dt > 100u ? 100u : dt;
+    ease = 1.0f - fm_exp2f(-0.5146f * (float)dt / 16.667f);       /* 0.3 of the way each 60 Hz frame */
+    hand_busy = 0;
+    for (w = 0; w < 2; w++) {
+        float tx = (w ? 565.0f : 235.0f) * ARM_K, ty = 13.0f + 296.0f * ARM_K;      /* at rest on the table edge */
+        if (arm_where[w] >= 0 && (int32_t)(arm_until[w] - now) > 0) {
+            const uint8_t *t = arm_where[w] < 100 ? ART_CELL[arm_where[w]] : ART_HOLE[arm_where[w] - 100];
+            tx = (float)t[0];
+            ty = (float)t[1];
+            hand_busy = 1;
+        }
+        if (!hand_init) {
+            hand[w].x = tx;
+            hand[w].y = ty;
+        }
+        hand[w].x += (tx - hand[w].x) * ease;
+        hand[w].y += (ty - hand[w].y) * ease;
+        if (fm_fabsf(tx - hand[w].x) + fm_fabsf(ty - hand[w].y) > 0.4f)
+            hand_busy = 1;
+    }
+    hand_init = 1;
+}
+
+static void draw_arm(int w)
+{
+    float k = ARM_K, dir = w ? -1.0f : 1.0f, sx = (w ? 645.0f : 155.0f) * k, sy = 13.0f + 262.0f * k;
+    float hx = hand[w].x, hy = hand[w].y;
+    float ex = (sx + hx) * 0.5f, ey = (hy < sy ? hy : sy) - 30.0f * k;           /* the raised elbow */
+    float ux = hx - ex, uy = hy - ey, len = fm_sqrtf(ux * ux + uy * uy), px, py;
+    static const float HAND[10][2] = {{-44, -6}, {-24, -8}, {-2, -9}, {-18, -3}, {2, 0},
+                                      {-18, 3}, {-4, 10}, {-24, 7}, {-28, 16}, {-44, 6}};
+    uint16_t sleeve = w ? C_PLUM : C_INK;
+    poly_t p;
+    int i;
+    ux = len > 0.01f ? ux / len : 1.0f;
+    uy = len > 0.01f ? uy / len : 0.0f;
+    px = -uy;
+    py = ux;
+#define ARM_X(along, side) (hx + ux * (along) * k + px * (side) * k)
+#define ARM_Y(along, side) (hy + uy * (along) * k + py * (side) * k)
+    p.n = 0;
+    poly_add(&p, sx, sy - 16.0f * k);
+    poly_quad(&p, ex, ey - 20.0f * k, ARM_X(-44.0f, -9.0f * dir), ARM_Y(-44.0f, -9.0f * dir));
+    poly_add(&p, ARM_X(-50.0f, 11.0f * dir), ARM_Y(-50.0f, 11.0f * dir));
+    poly_quad(&p, ex, ey + 22.0f * k, sx, sy + 16.0f * k);
+    poly_fill(&p, sleeve, 209u);                                   /* opacity .82 */
+    poly_stroke(&p, 2.5f * k, C_INK, 209u);
+    p.n = 0;
+    for (i = 0; i < 10; i++)
+        poly_add(&p, ARM_X(HAND[i][0], HAND[i][1]), ARM_Y(HAND[i][0], HAND[i][1]));
+    poly_fill(&p, C_HAND, 255u);
+    poly_stroke(&p, 2.6f * k, C_INK, 255u);
+#undef ARM_X
+#undef ARM_Y
+}
+
+static int step_has_hit(uint8_t s)        /* the browser flares on a drum or a note on the step */
 {
     uint8_t i;
     for (i = 0; i < set.nhits; i++)
@@ -558,217 +714,81 @@ static int step_has_event(uint8_t s)
     return 0;
 }
 
-/* the sky and the two witches, y 16..64; their bodies go behind the table */
-static void draw_sky_witches(void)
+static void draw_background(void)
 {
-    int32_t i;
-    /* crescent moon, stars, bat */
-    fill_disc(128, 30, 9, C_OCHRE);
-    fill_disc(133, 27, 8, C_PAPER);
-    star4(104, 22, 2, C_OCHRE);
-    star4(150, 24, 2, C_OCHRE);
-    star4(96, 42, 1, C_OCHRE);
-    star4(154, 44, 1, C_OCHRE);
-    star4(112, 18, 1, C_OCHRE);
-    cv_line(140, 40, 135, 37, C_INK);
-    cv_line(140, 40, 145, 37, C_INK);
-    cv_rect(139, 39, 3, 2, C_INK);
-
-    /* Agatha (left): black hat with a red band, ochre hair, cream face, black robe */
-    fill_trap(38, 62, 14, 20, 6, 16, C_OCHRE);       /* hair */
-    cv_line(10, 42, 8, 60, C_WOOD_D);
-    cv_line(15, 44, 12, 60, C_WOOD_D);
-    fill_tri_v(28, 16, 34, 22, C_INK);               /* hat */
-    cv_rect(6, 33, 46, 4, C_INK);                    /* brim */
-    cv_rect(14, 29, 28, 3, C_RED);                   /* band */
-    cv_rect(22, 39, 22, 16, C_PAPER_L);              /* face */
-    fill_trap(54, 61, 23, 42, 29, 36, C_PAPER_L);    /* chin */
-    fill_nose(44, 57, 49, 3, C_PAPER_L);             /* nose, pointing right */
-    cv_line(45, 53, 56, 50, C_INK);
-    cv_rect(38, 45, 2, 2, C_INK);                    /* eye */
-    cv_line(33, 56, 41, 55, C_INK);                  /* smile */
-    fill_trap(56, 64, 16, 48, 4, 62, C_INK);         /* robe */
-    for (i = 0; i < 5; i++)
-        cv_line(12 + i * 10, 58, 6 + i * 10, 64, C_PAPER_D);   /* hatching */
-
-    /* Morwen (right): tall hat with an ochre band, cream hair, plum robe */
-    fill_trap(38, 62, 222, 230, 216, 236, C_PAPER_L);   /* hair */
-    fill_tri_v(210, 16, 34, 22, C_INK);              /* hat */
-    cv_rect(188, 33, 46, 4, C_INK);                  /* brim */
-    cv_rect(196, 29, 28, 3, C_OCHRE);                /* band */
-    cv_rect(192, 39, 22, 16, C_PAPER_L);             /* face */
-    fill_trap(54, 61, 194, 213, 200, 207, C_PAPER_L);   /* chin */
-    fill_nose(192, 179, 49, 3, C_PAPER_L);           /* nose, pointing left */
-    cv_line(180, 50, 191, 53, C_INK);
-    cv_rect(200, 45, 2, 2, C_INK);                   /* eye */
-    cv_line(203, 56, 211, 55, C_INK);                /* smile */
-    fill_trap(56, 64, 192, 224, 178, 236, C_PLUM);   /* robe */
-    for (i = 0; i < 4; i++)
-        cv_line(196 + i * 10, 58, 200 + i * 10, 64, C_PAPER_D);
+    uint16_t pal16[256];
+    uint32_t i;
+    for (i = 0; i < 256u; i++)
+        pal16[i] = swap16(ART_PAL[i]);
+    cv_begin(240, 240, C_PAPER);
+    for (i = 0; i < 240u * 240u; i++)
+        cv_px[i] = pal16[ART_BG[i]];
 }
 
-/* the table, the candle, the cauldron and bottles, y 64..128 */
-static void draw_table(void)
+static void draw_pieces(void)
 {
-    int32_t i;
-    cv_rect(0, 64, 240, 60, C_WOOD);
-    cv_rect(0, 64, 240, 1, C_INK);
-    for (i = 0; i < 6; i++)
-        cv_line(0, 70 + i * 9, 240, 70 + i * 9 + (i & 1), C_GRAIN);   /* grain */
-    cv_rect(0, 124, 240, 4, C_WOOD_D);               /* apron */
-    cv_rect(0, 124, 240, 1, C_INK);
-    cv_rect(0, 128, 240, 1, C_INK);
-    cv_rect(3, 129, 6, 8, C_WOOD_D);                 /* legs */
-    cv_rect(231, 129, 6, 8, C_WOOD_D);
-    cv_rect(3, 129, 6, 1, C_INK);
-    cv_rect(231, 129, 6, 1, C_INK);
-
-    /* the candle, in the middle (its flame flares on a step with a hit or a note) */
-    {
-        int flare = running && step_has_event(cur_step);
-        cv_rect(106, 108, 16, 5, C_OCHRE);           /* holder */
-        cv_rect(109, 104, 10, 4, C_OCHRE);
-        cv_rect(107, 84, 10, 22, C_PAPER_L);         /* candle */
-        cv_rect(107, 84, 1, 22, C_INK);
-        cv_rect(116, 84, 1, 22, C_INK);
-        cv_rect(111, 80, 2, 5, C_INK);               /* wick */
-        if (flare) {
-            fill_tri_v(112, 68, 82, 7, C_OCHRE);
-            fill_tri_v(112, 73, 82, 4, C_OCHRE_L);
-        } else {
-            fill_tri_v(112, 74, 82, 5, C_OCHRE);
-            fill_tri_v(112, 77, 82, 2, C_OCHRE_L);
-        }
-    }
-    /* the cauldron (left of the candle) */
-    fill_disc(89, 108, 11, C_INK);
-    cv_rect(77, 96, 25, 4, C_PAPER_D);
-    cv_rect(77, 96, 25, 1, C_INK);
-    cv_rect(81, 117, 4, 3, C_INK);
-    cv_rect(93, 117, 4, 3, C_INK);
-    cv_rect(86, 90, 2, 2, C_OCHRE_L);
-    cv_rect(92, 86, 2, 2, C_OCHRE_L);
-    cv_rect(88, 82, 2, 2, C_PAPER_L);
-    /* the bottle and the jar (right of the candle) */
-    cv_rect(127, 100, 9, 15, C_WOOD_D);
-    cv_rect(130, 91, 3, 9, C_WOOD_D);
-    cv_rect(127, 100, 9, 1, C_INK);
-    cv_rect(127, 100, 1, 15, C_INK);
-    cv_rect(135, 100, 1, 15, C_INK);
-    fill_disc(142, 110, 5, C_PAPER_L);
-    ring_disc(142, 110, 5, C_INK);
-    cv_rect(140, 101, 5, 2, C_PAPER_D);
-}
-
-static void draw_nc_board(void)
-{
-    int32_t r, c, i;
-    uint16_t frame = page == 0 ? C_RED : C_INK;
-    cv_rect(NC_X0 - 3, NC_Y0 - 3, NC_CELL * 3 + 6, NC_CELL * 3 + 6, frame);
-    cv_rect(NC_X0 - 2, NC_Y0 - 2, NC_CELL * 3 + 4, NC_CELL * 3 + 4, C_INK);
-    for (r = 0; r < 3; r++)
-        for (c = 0; c < 3; c++) {
-            i = r * 3 + c;
-            cv_rect(NC_X0 + c * NC_CELL, NC_Y0 + r * NC_CELL, NC_CELL, NC_CELL,
-                    (nmask >> i) & 1u ? C_GOLD : C_PAPER_L);
-        }
-    for (i = 1; i < 3; i++) {
-        cv_rect(NC_X0 + i * NC_CELL - 1, NC_Y0, 2, NC_CELL * 3, C_INK);
-        cv_rect(NC_X0, NC_Y0 + i * NC_CELL - 1, NC_CELL * 3, 2, C_INK);
-    }
+    int i;
+    int flare = running && step_has_hit(cur_step);
+    sprite(111, 53, SPR_FLAME_W, SPR_FLAME_H, flare ? SPR_FLARE_C : SPR_FLAME_C, flare ? SPR_FLARE_A : SPR_FLAME_A);
     for (i = 0; i < 9; i++) {
-        int32_t cx = NC_X0 + (i % 3) * NC_CELL + NC_CELL / 2;
-        int32_t cy = NC_Y0 + (i / 3) * NC_CELL + NC_CELL / 2;
-        if (nb[i] == 1u) {                           /* X, red */
-            thick_line(cx - 5, cy - 5, cx + 5, cy + 5, C_RED, 2);
-            thick_line(cx + 5, cy - 5, cx - 5, cy + 5, C_RED, 2);
-        } else if (nb[i] == 2u) {                    /* O, ink */
-            ring_disc(cx, cy, 5, C_INK);
-            ring_disc(cx, cy, 4, C_INK);
-        }
+        int32_t cx = ART_CELL[i][0], cy = ART_CELL[i][1];
+        if ((nmask >> i) & 1u)
+            SPRITE_AT(GOLD, cx, cy);
+        if (nb[i] == 1u)
+            SPRITE_AT(X, cx, cy);
+        else if (nb[i] == 2u)
+            SPRITE_AT(O, cx, cy);
     }
-}
-
-static void draw_c4_board(void)
-{
-    int32_t d, c, r, idx;
-    uint16_t frame = page == 1 ? C_RED : C_INK;
-    cv_rect(C4_X0 - 3, C4_Y0 - 3, 7 * C4_CW + 6, 6 * C4_CH + 6, frame);
-    cv_rect(C4_X0 - 2, C4_Y0 - 2, 7 * C4_CW + 4, 6 * C4_CH + 4, C_PAPER_D);
-    for (d = 0; d < 6; d++)
-        for (c = 0; c < 7; c++) {
-            int32_t cx = C4_X0 + c * C4_CW + C4_CW / 2;
-            int32_t cy = C4_Y0 + d * C4_CH + C4_CH / 2;
-            r = 5 - d;
-            idx = r * 7 + c;
-            if (!cg[idx]) {
-                fill_disc(cx, cy, 4, C_PAPER);
-                ring_disc(cx, cy, 4, C_INK);
-            } else if (cg[idx] == 1u) {
-                fill_disc(cx, cy, 4, C_RED);
-                cv_line(cx - 2, cy + 2, cx + 2, cy - 2, C_RED_L);
-            } else {
-                fill_disc(cx, cy, 4, C_OCHRE);
-                cv_line(cx - 2, cy + 2, cx + 2, cy - 2, C_OCHRE_L);
-            }
-            if (clast == idx)
-                ring_disc(cx, cy, 5, C_INK);
-        }
-}
-
-/* the witches' arms reaching for a newly placed mark or disc (320 ms, as the browser) */
-static void draw_arms(void)
-{
-    int w;
-    uint32_t now = plat_ms();
-    for (w = 0; w < 2; w++) {
-        int32_t tx, ty;
-        uint16_t col;
-        if (arm_where[w] < 0 || (int32_t)(arm_until[w] - now) <= 0)
-            continue;
-        if (arm_where[w] < 100) {
-            int i = arm_where[w];
-            tx = NC_X0 + (i % 3) * NC_CELL + NC_CELL / 2;
-            ty = NC_Y0 + (i / 3) * NC_CELL + NC_CELL / 2;
-        } else {
-            int idx = arm_where[w] - 100;
-            tx = C4_X0 + (idx % 7) * C4_CW + C4_CW / 2;
-            ty = C4_Y0 + (5 - idx / 7) * C4_CH + C4_CH / 2;
-        }
-        col = w == 0 ? C_INK : C_PLUM;
-        thick_line(w == 0 ? 48 : 192, 62, tx, ty, col, 2);
-        fill_disc(tx, ty, 2, C_PAPER_L);
-        ring_disc(tx, ty, 2, C_INK);
+    for (i = 0; i < 42; i++) {
+        int32_t cx = ART_HOLE[i][0], cy = ART_HOLE[i][1];
+        if (cg[i] == 1u)
+            SPRITE_AT(DISC_R, cx, cy);
+        else if (cg[i])
+            SPRITE_AT(DISC_Y, cx, cy);
+        if (clast == i)
+            SPRITE_AT(LAST, cx, cy);
     }
+    /* which board the keys play on (SEQ) */
+    cv_rect(page ? 139 : 24, 177, page ? 74 : 46, 1, C_RED);
 }
 
+static void centred(int32_t cx, int32_t y, const char *s, uint16_t c)
+{
+    fell_text(cx - fell_w(&FELL_IT, s) / 2, y, &FELL_IT, s, c);
+}
+
+/* the browser's two lines under the table: the noughts on the left, the Connect Four on the right */
 static void draw_msgs(void)
 {
+    static const char *const REL[7] = {"\xbd", "1", "2", "3", "4", "6", "8"};
     char t[48];
-    uint32_t now = plat_ms();
-    if (now < ui.msg_until) {                        /* a transient say message */
-        t[0] = 0;
+    const int32_t y = 182;
+    t[0] = 0;
+    if (plat_ms() < ui.msg_until) {                  /* what a control just did */
+        uint32_t i;
         text_cat(t, ui.msg[0]);
         if (ui.msg[1][0]) {
             text_cat(t, " ");
             text_cat(t, ui.msg[1]);
         }
-        cv_text(6, 130, &FONT_T, t, C_RED);
+        for (i = 1; t[i]; i++)
+            if (t[i] >= 'A' && t[i] <= 'Z')
+                t[i] = (char)(t[i] + 32);
+        centred(120, y, t, C_RED);
         return;
     }
-    t[0] = 0;
     if (nover) {
-        text_cat(t, nmask ? (np == 1u ? "AGATHA WINS: BEEP" : "MORWEN WINS: SNARE") : "A DRAW: A KICK");
+        text_cat(t, nmask ? (np == 1u ? "Agatha wins: a beep" : "Morwen wins: a snare") : "A draw: a kick");
         if (set.locked)
-            text_cat(t, " BOUND");
+            text_cat(t, " (bound)");
     } else {
         int any = 0, i;
         for (i = 0; i < 9; i++)
             if (nb[i])
                 any = 1;
-        text_cat(t, any || running ? (np == 1u ? "AGATHA PONDERS" : "MORWEN PONDERS") : "PRESS PLAY TO WAKE");
+        text_cat(t, any || running ? (np == 1u ? "Agatha ponders" : "Morwen ponders") : "Press Play to wake");
     }
-    cv_text(12, 130, &FONT_T, t, C_INK);
+    centred(72, y, t, C_INK);
 
     t[0] = 0;
     switch (cmsg_kind) {
@@ -776,82 +796,77 @@ static void draw_msgs(void)
         char c[2];
         c[0] = ROWNOTE_NAME[cmsg_row < 6u ? cmsg_row : 0u];
         c[1] = 0;
-        text_cat(t, "NOTE ");
+        text_cat(t, "Note ");
         text_cat(t, c);
-        text_cat(t, ", REL ");
-        text_cat(t, cmsg_col == 0u ? "0.5" : cmsg_col == 1u ? "1" : cmsg_col == 2u ? "2" : cmsg_col == 3u ? "3"
-                      : cmsg_col == 4u ? "4" : cmsg_col == 5u ? "6" : "8");
-        if (cmsg_bound)
-            text_cat(t, " BOUND");
+        text_cat(t, ", release ");
+        text_cat(t, REL[cmsg_col < 7u ? cmsg_col : 0u]);
+        if (cmsg_bound && !nover)
+            text_cat(t, " (bound)");
         break;
     }
     case CM_JOINS:
-        text_cat(t, cmsg_who == 1u ? "AGATHA JOINS FOUR" : "MORWEN JOINS FOUR");
+        text_cat(t, cmsg_who == 1u ? "Agatha joins four" : "Morwen joins four");
         break;
     case CM_FULL:
-        text_cat(t, "THE BOARD IS FULL");
+        text_cat(t, "The board is full");
         break;
     default:
-        text_cat(t, "ROW=NOTE COL=RELEASE");
+        text_cat(t, "Row is note, column release");
         break;
     }
-    cv_text(228 - text_w(&FONT_T, t), 130, &FONT_T, t, C_PLUM);
+    centred(170, y, t, C_INK);
+}
+
+/* the browser's key: who wins what, and how often */
+static void draw_key(void)
+{
+    static const char *const NAME[3] = {"Agatha: beep ", "Morwen: snare ", "Draw: kick "};
+    static const uint16_t COL[4] = {C_RED, C_INK, C_GREEN, C_PLUM};
+    char t[4][24];
+    int32_t i, total = 0, gap, x;
+    for (i = 0; i < 3; i++) {
+        t[i][0] = 0;
+        text_cat(t[i], NAME[i]);
+        cat_int(t[i], set.wins[i]);
+    }
+    t[3][0] = 0;
+    text_cat(t[3], "Tune");
+    for (i = 0; i < 4; i++)
+        total += fell_w(&FELL_SC, t[i]);
+    gap = (228 - total) / 3;
+    gap = gap > 14 ? 14 : gap < 3 ? 3 : gap;
+    x = 120 - (total + 3 * gap) / 2;
+    for (i = 0; i < 4; i++)
+        x = fell_text(x, 193, &FELL_SC, t[i], COL[i]) + gap;
 }
 
 static void draw_grid(void)
 {
-    static const char *const LABEL[4] = {"BEEP", "SNARE", "KICK", "TUNE"};
     static const uint16_t COL[4] = {C_RED, C_INK, C_GREEN, C_PLUM};
-    int t, s;
-    int8_t cur = running ? (int8_t)cur_step : -1;
-    for (t = 0; t < 4; t++) {
-        int32_t y = 142 + t * 12;
-        cv_text(6, y, &FONT_T, LABEL[t], COL[t]);
-        for (s = 0; s < 16; s++) {
-            int32_t x = 44 + s * 12, i;
-            int on = 0;
-            if (t < 3) {
-                for (i = 0; i < set.nhits; i++)
-                    if (set.hits[i].step == s && set.hits[i].type == t)
-                        on = 1;
-            } else {
-                for (i = 0; i < set.nnotes; i++)
-                    if (set.notes[i].step == s)
-                        on = 1;
-            }
-            if (on) {
-                cv_rect(x, y + 1, 11, 9, COL[t]);
-            } else {
-                cv_rect(x, y + 1, 11, 1, C_INK);
-                cv_rect(x, y + 9, 11, 1, C_INK);
-                cv_rect(x, y + 1, 1, 9, C_INK);
-                cv_rect(x + 10, y + 1, 1, 9, C_INK);
-            }
-            if (s == cur) {
-                cv_rect(x - 1, y, 13, 1, C_RED);
-                cv_rect(x - 1, y + 10, 13, 1, C_RED);
-                cv_rect(x - 1, y, 1, 11, C_RED);
-                cv_rect(x + 11, y, 1, 11, C_RED);
-            }
-            if (s % 4 == 0 && s > 0)
-                cv_rect(x - 2, y, 1, 11, C_INK);
-        }
+    int t, s, i;
+    for (i = 0; i < set.nhits; i++)
+        cv_rect(GRID_X + set.hits[i].step * 13 + 1, GRID_Y + set.hits[i].type * 7 + 1, 10, 4, COL[set.hits[i].type]);
+    for (i = 0; i < set.nnotes; i++)
+        cv_rect(GRID_X + set.notes[i].step * 13 + 1, GRID_Y + 3 * 7 + 1, 10, 4, COL[3]);
+    if (!running)
+        return;
+    s = cur_step;
+    for (t = 0; t < 4; t++) {                         /* the step now playing: an ink outline */
+        int32_t x = GRID_X + s * 13, y = GRID_Y + t * 7;
+        cv_rect(x - 1, y - 1, 14, 1, C_INK);
+        cv_rect(x - 1, y + 6, 14, 1, C_INK);
+        cv_rect(x - 1, y - 1, 1, 8, C_INK);
+        cv_rect(x + 12, y - 1, 1, 8, C_INK);
     }
 }
 
 static void draw_scope(void)
 {
     uint16_t n = trace_disp_n, i;
-    int32_t prev_y = 209;
-    cv_rect(0, 191, 240, 1, C_INK);
-    cv_rect(0, 212, 240, 1, C_INK);
-    if (!n) {
-        cv_rect(0, 209, 240, 1, C_INK);
-        return;
-    }
+    int32_t prev_y = SCOPE_LO;
     for (i = 0; i < n; i++) {
-        int32_t x = (int32_t)((uint32_t)i / TRACE_STEP);
-        int32_t y = trace_disp[i] ? 195 : 209;
+        int32_t x = 4 + (int32_t)(((uint32_t)i * 232u) / n);
+        int32_t y = trace_disp[i] ? SCOPE_HI : SCOPE_LO;
         if (y != prev_y)
             cv_line(x, prev_y, x, y, C_INK);
         cv_pset(x, y, C_INK);
@@ -859,49 +874,16 @@ static void draw_scope(void)
     }
 }
 
-static void draw_footer(void)
-{
-    char t[48];
-    t[0] = 0;
-    cat_int(t, set.bpm);
-    text_cat(t, " BPM  CUN ");
-    cat_int(t, set.skill);
-    text_cat(t, "%  KEYS ");
-    text_cat(t, page ? "TUNE" : "OXO");
-    text_cat(t, "  A");
-    cat_int(t, set.wins[0]);
-    text_cat(t, " M");
-    cat_int(t, set.wins[1]);
-    text_cat(t, " D");
-    cat_int(t, set.wins[2]);
-    cv_text(6, 215, &FONT_T, t, C_INK);
-
-    t[0] = 0;
-    text_cat(t, "K1 MRK ");
-    cat_int(t, set.rate);
-    text_cat(t, "  K2 DSC ");
-    cat_int(t, set.rate4);
-    text_cat(t, "  K3 HIT ");
-    cat_int(t, set.keep);
-    text_cat(t, "  K4 NOT ");
-    cat_int(t, set.keepm);
-    cv_text(6, 227, &FONT_T, t, C_INK);
-}
-
 static void draw(void)
 {
-    const char *title = "GRIMOIRE OF OXO-48K";
-    cv_begin(240, 240, C_PAPER);
-    cv_text((240 - text_w(&FONT_B, title)) / 2, 0, &FONT_B, title, C_RED);
-    draw_sky_witches();
-    draw_table();
-    draw_nc_board();
-    draw_c4_board();
-    draw_arms();
+    draw_background();
+    draw_pieces();
     draw_msgs();
+    draw_key();
     draw_grid();
     draw_scope();
-    draw_footer();
+    draw_arm(0);
+    draw_arm(1);
     cv_blit(0, 0);
 }
 
@@ -909,6 +891,7 @@ void app_ui_init(void)
 {
     touch_on(1);
     lcd_fill(0, 0, 240, 240, C_PAPER);
+    hand_init = 0;
     ui.redraw = 1;
 }
 
@@ -922,12 +905,14 @@ void app_frame(void)
         ui.msg_until = 0;
         ui.redraw = 1;
     }
-    if ((running || (int32_t)(arm_until[0] - now) > 0 || (int32_t)(arm_until[1] - now) > 0) && now - last_draw >= 33u) {
+    if ((running || hand_busy || !hand_init || (int32_t)(arm_until[0] - now) > 0 || (int32_t)(arm_until[1] - now) > 0)
+        && now - last_draw >= 33u) {
         last_draw = now;
         ui.redraw = 1;
     }
     if (ui.redraw) {
         ui.redraw = 0;
+        arms_move();
         draw();
     }
 }

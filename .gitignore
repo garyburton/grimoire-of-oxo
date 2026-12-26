@@ -6,3 +6,7 @@ base/.toolchain/
 .DS_Store
 __pycache__/
 *.pyc
+tools/art/page.html
+tools/art/page.png
+tools/art/layout.json
+tools/art/bg_preview.png
