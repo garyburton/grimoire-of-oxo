@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "oxo",
+  "name": "GRIMOIRE OF OXO-48K",
+  "author": "Gary Burton",
+  "license": "MPL-2.0",
+  "tagline": "Two witches play noughts and crosses and Connect Four; their games make a 1-bit tune",
+  "description": "The Grimoire of OXO-48K: a 1-bit drum and melody machine drawn as a page from an old witchcraft book, where two witches play noughts and crosses to write drum hits into a 16-step loop and Connect Four to write a melody. All sound is a single on/off beeper signal, with a candle that flares and hands that reach for every move.",
+  "tags": ["synth", "drum-machine", "sequencer", "generative", "game"],
+  "install": "https://garyburton.github.io/grimoire-of-oxo/install/",
+  "site": "https://garyburton.github.io/grimoire-of-oxo/",
+  "source": "https://github.com/garyburton/grimoire-of-oxo",
+  "screenshot": "docs/img/screen-main.png",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["usb-audio-in", "usb-audio-out", "velocity", "pressure", "screen-reader", "companion"]
+  },
+  "credits": "Built on fm1-base (Charles Vestal) and felucca-bsp; ported from the browser app The Grimoire of OXO-48K."
+}

@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Grimoire of OXO-48K</title>
+<meta name="claude:search" content="A 1-bit drum and melody machine drawn as a page from an old witchcraft book, where two witches play board games at a candlelit table. Computer players play noughts and crosses to write drum hits into a 16-step loop, and Connect Four to write a melody, with the row as the note and the column as the release. All sound is synthesised as a single on/off beeper signal.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
+<style>
+:root{--ink:#2b1a0e;--red:#8e1f12;--ochre:#c58a1c;--green:#3f5a22;--blue:#1f4a63;--plum:#5c2350;--paper:#e8d6a8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1c120a;color:var(--ink);font:16px/1.4 'IM Fell English',Georgia,serif;padding:10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:760px;margin:0 auto;padding:14px 12px 20px;background:
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .25 0 0 0 0 .08 0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"),var(--paper);
+ box-shadow:inset 0 0 60px #6b4315,0 4px 24px #000;border-radius:4px}
+.frame{border:3px double var(--ink);padding:12px 10px}
+header{text-align:center}
+h1{font:400 clamp(24px,7vw,40px)/1.1 'IM Fell English SC',Georgia,serif;color:var(--red)}
+header p{font-style:italic}
+#stage{position:relative;margin-top:6px}
+#scene{display:block;width:100%}
+#arms{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.table{display:grid;grid-template-columns:3fr 4.3fr;gap:10px;align-items:center;padding:18px 8px 14px;border:3px solid var(--ink);border-radius:3px;
+ background:repeating-linear-gradient(178deg,transparent 0 9px,#2b1a0e30 9px 10px,transparent 10px 23px),#c9a564;box-shadow:0 8px 0 -1px #8a6730,0 10px 0 var(--ink)}
+.legs{display:flex;justify-content:space-between;padding:0 30px;height:24px;margin-top:8px}
+.legs i{width:16px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,#a98346 2px 5px);border:2px solid var(--ink)}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:var(--ink);padding:0;width:100%;max-width:210px;margin:0 auto;transform:rotate(-1.5deg)}
+#board button{aspect-ratio:1;border:0;background:var(--paper);font:clamp(24px,7vw,46px)/1 'IM Fell English SC',Georgia,serif;color:var(--red);cursor:pointer}
+#board button.o{color:var(--ink)}#board button.win{background:#d9a441}
+.c4{display:grid;grid-template-columns:14px repeat(7,minmax(0,38px));gap:2px;justify-content:center;align-items:center;transform:rotate(1deg)}
+.c4 span{font-size:12px;text-align:center}
+.c4 button{aspect-ratio:1;border:2px solid var(--ink);border-radius:50%;background:var(--paper);cursor:pointer}
+.c4 button.R{background:repeating-linear-gradient(45deg,var(--red) 0 3px,#b33a22 3px 5px)}
+.c4 button.Y{background:repeating-linear-gradient(-45deg,var(--ochre) 0 3px,#e3b04a 3px 5px)}
+.c4 button.last{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)}
+.said{display:grid;grid-template-columns:3fr 4.3fr;gap:10px;margin-top:8px;text-align:center;font-style:italic;min-height:48px}
+.key{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px;margin-top:8px;border-block:1px solid var(--ink);padding:4px 0}
+#grid{margin-top:14px}
+.row{display:grid;grid-template-columns:48px repeat(16,1fr);gap:2px;margin-bottom:3px;align-items:center}
+.row button{background:none;border:0;font:14px 'IM Fell English SC',Georgia,serif;text-align:left;cursor:pointer;padding:3px 0}
+.cell{height:24px;border:1px solid #2b1a0e80}.cell:nth-child(4n+2){border-width:1px 1px 1px 3px}
+.cell.on{background:currentColor}.cell.now{outline:2px solid var(--ink);outline-offset:1px}
+canvas{width:100%;height:44px;display:block;margin-top:10px;border-block:1px solid #2b1a0e80}
+.cap{text-align:center;font-style:italic;font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.ctl button{font:18px 'IM Fell English SC',Georgia,serif;background:transparent;color:var(--ink);border:3px double var(--ink);padding:8px 20px;cursor:pointer;min-height:44px}
+.ctl button[aria-pressed=true],#play{background:var(--red);color:var(--paper)}
+.sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 20px;margin-top:14px}
+.sl input{width:100%;accent-color:var(--red);height:28px}
+.hint{margin-top:12px;font-size:14px;font-style:italic;text-align:center}
+button:focus-visible,input:focus-visible{outline:2px dashed var(--red);outline-offset:2px}
+#flame{transform-origin:400px 196px;transition:transform .08s}.flare #flame{transform:scale(1.5,1.8)}
+</style>
+<main><div class="frame">
+<header><h1>The Grimoire of OXO-48K</h1><p>Wherein two witches play, and their games make musick of a single bit</p></header>
+<div id="stage">
+<svg id="scene" viewBox="0 0 800 300" role="img" aria-label="Two witches in pointed hats sit at a table by candlelight">
+<defs>
+<pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="6" height="6" fill="#2b1a0e"/><path d="M0 0V6" stroke="#e8d6a8" stroke-width=".9"/></pattern>
+<filter id="quill" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence baseFrequency=".05" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="4"/></filter>
+</defs>
+<g filter="url(#quill)" stroke="#2b1a0e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none">
+ <path d="M326 34a44 44 0 1 0 52 66a36 36 0 1 1-52-66z" fill="#d9b25c"/>
+ <path d="M448 52l5 14 14 5-14 5-5 14-5-14-14-5 14-5zM506 112l3 8 8 3-8 3-3 8-3-8-8-3 8-3zM286 140l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>
+ <path d="M410 108q14-16 28-4q6-14 20-10q-6 6-4 14q-10-4-12 6q-10-8-18 2q-4-10-14-8z" fill="url(#h)"/>
+ <g id="witchA">
+  <path d="M40 300Q52 214 112 188L170 184Q214 214 222 300z" fill="url(#h)"/>
+  <path d="M108 104Q62 160 66 248Q90 216 92 250Q106 208 122 196L126 120z" fill="#b98a4a"/>
+  <path d="M84 150Q72 190 78 226M100 140Q88 180 94 220" />
+  <path d="M112 108Q120 92 150 100L166 122L204 146Q190 150 170 144Q174 152 166 156L172 164Q178 182 154 186Q118 190 108 150z" fill="#e8d6a8"/>
+  <path d="M142 126q10-7 18 1q-10 6-18-1zM138 118q12-10 28-1M148 166q10 4 20-2M178 140l3 2M132 150q4 12 14 16"/>
+  <circle cx="153" cy="127" r="2.5" fill="#2b1a0e"/>
+  <path d="M58 116Q122 76 204 108Q190 122 126 112Q84 112 58 116z" fill="url(#h)"/>
+  <path d="M94 103Q116 42 96 22Q66 6 34 34Q68 22 74 40Q96 62 176 100Q132 86 94 103z" fill="url(#h)"/>
+  <path d="M96 88Q128 76 160 93L174 101Q130 90 92 103z" fill="#8e1f12"/>
+ </g>
+ <g transform="matrix(-1 0 0 1 800 0)">
+  <path d="M40 300Q52 214 112 188L170 184Q214 214 222 300z" fill="#5c2350"/>
+  <path d="M60 280Q80 236 108 214M84 292Q100 250 122 228M200 290Q188 240 168 216"/>
+  <path d="M112 106Q50 130 76 190Q40 200 58 246Q80 226 92 238Q82 204 112 204Q100 180 122 184L126 120z" fill="#d8cba8"/>
+  <path d="M106 130Q74 150 92 184M110 160Q84 180 82 214"/>
+  <path d="M112 108Q120 92 150 100L166 120Q198 124 196 150Q188 140 170 142Q176 150 166 156L170 166Q176 184 154 186Q118 190 108 150z" fill="#e8d6a8"/>
+  <path d="M140 126q10-6 18 2M138 116l28 6M148 166q10-4 20 2M130 144q2 16 16 22"/>
+  <circle cx="150" cy="129" r="2.5" fill="#2b1a0e"/><circle cx="184" cy="141" r="3" fill="#2b1a0e"/>
+  <path d="M62 108Q130 80 200 114Q150 116 62 108z" fill="url(#h)"/>
+  <path d="M92 101L118 8L132 42L170 104Q126 90 92 101z" fill="url(#h)"/>
+  <path d="M100 76Q128 68 152 78L160 90Q128 80 96 90z" fill="#c58a1c"/>
+ </g>
+ <path d="M384 300h32M390 298V214q10-8 20 0v84M390 224q8 4 4 22M410 218q-6 6-2 14" fill="#e8d6a8"/>
+ <g id="flame"><path d="M400 210q-18-14 0-46q18 32 0 46z" fill="#d98a1c"/><path d="M400 208q-7-9 0-22q7 13 0 22z" fill="#f4d98a"/></g>
+ <path d="M258 298q-26-52 14-62h44q40 10 14 62zM266 236q28-12 56 0M284 222q-12-16 4-24M304 224q14-14 2-30" fill="url(#h)"/>
+ <path d="M480 298V252l10-8v-14h16v14l10 8v46zM530 298q-14-30 14-34q28 4 14 34zM537 264v-12h14v12" fill="#b9a36a"/>
+</g>
+</svg>
+<div class="table">
+ <div id="board" aria-label="Noughts and crosses board"></div>
+ <div id="c4" class="c4" aria-label="Connect four board"></div>
+</div>
+<svg id="arms" aria-hidden="true"><g id="arm0"></g><g id="arm1"></g></svg>
+</div>
+<div class="legs"><i></i><i></i></div>
+<div class="said"><p id="msg">Press Play to wake the witches</p><p id="msg4">Row is the note, column the release in steps</p></div>
+<div class="key">
+<span style="color:var(--red)">Agatha (X) wins: a beep <b id="sx">0</b></span>
+<span>Morwen (O) wins: a snare <b id="so">0</b></span>
+<span style="color:var(--green)">A draw: a kick <b id="sd">0</b></span>
+<span style="color:var(--plum)">Connect Four: the tune</span>
+</div>
+<div id="grid"></div>
+<canvas id="scope" width="720" height="44" aria-label="The 1-bit beeper signal"></canvas>
+<p class="cap">Fig. I. The beeper bit, which is only ever 0 or 1</p>
+<div class="ctl">
+<button id="play">Play</button>
+<button id="lock" aria-pressed="false">Bind the Spell</button>
+<button id="clear">Banish</button>
+</div>
+<div class="sl">
+<label>Tempo <span></span><input id="bpm" type="range" min="60" max="200" value="112"></label>
+<label>Cunning <span></span><input id="skill" type="range" min="0" max="100" value="60"></label>
+<label>Drum hits kept <span></span><input id="keep" type="range" min="2" max="32" value="10"></label>
+<label>Steps per mark <span></span><input id="rate" type="range" min="1" max="4" value="1"></label>
+<label>Notes kept <span></span><input id="keepm" type="range" min="1" max="16" value="8"></label>
+<label>Steps per disc <span></span><input id="rate4" type="range" min="1" max="8" value="2"></label>
+</div>
+<p class="hint">Touch a square or a column to choose the next move. Touch a drum's name to hear it. Bind the Spell holds the present beat and tune. Space starts and stops. No sound? Check silent mode.</p>
+</div></main>
+<script id="engine">
+// 1-bit beeper engine. One tick = 32 T-states of a 3.5MHz Z80.
+const RATE = 3500000 / 32;
+class Beeper {
+  constructor() { this.voices = []; this.tick = 0; this.acc = 0; this.lfsr = 0xACE1; this.last = 0; }
+  trigger(type, freq, release) {
+    const secs = release || { kick: .22, snare: .34, beep: .09 }[type];
+    this.voices = this.voices.filter(v => v.type !== type);
+    this.voices.push({ type, freq: freq || 880, n: 0, len: Math.round(secs * RATE), ph: 0, hold: 0 });
+  }
+  voiceBit(v) {
+    const p = v.n / v.len; let bit;
+    if (v.type === 'snare') {
+      const c = v.n % 11;                       // new noise bit about 10kHz
+      if (c === 0) {
+        const l = this.lfsr;
+        this.lfsr = (l >> 1) ^ (-(l & 1) & 0xB400);
+        v.hold = (this.lfsr & 1) ? Math.ceil(11 * Math.pow(1 - p, 1.6)) : 0;
+      }
+      bit = c < v.hold ? 1 : 0;                 // pulse width stands in for volume
+    } else {
+      const f = v.type === 'kick' ? 45 + 160 * Math.exp(-v.n / RATE / .03) : v.freq;
+      v.ph = (v.ph + f / RATE) % 1;
+      const duty = v.type === 'mel' ? .5 * (1 - p) * (1 - p)   // release: pulse narrows to nothing
+                 : .5 * (1 - (v.type === 'kick' ? .85 * p * p : .85 * p));
+      bit = v.ph < duty ? 1 : 0;
+    }
+    v.n++;
+    return bit;
+  }
+  step() {                                      // returns the single output bit
+    const n = this.voices.length;
+    if (!n) return 0;
+    const pick = (this.tick++ >> 2) % n;        // voices share the bit by time-slicing
+    let out = 0;
+    for (let i = 0; i < n; i++) { const b = this.voiceBit(this.voices[i]); if (i === pick) out = b; }
+    this.voices = this.voices.filter(v => v.n < v.len);
+    return out;
+  }
+  render(out, sampleRate, trace) {
+    const per = RATE / sampleRate;
+    for (let i = 0; i < out.length; i++) {
+      this.acc += per; let sum = 0, k = 0;
+      while (this.acc >= 1) { this.last = this.step(); sum += this.last; k++; this.acc--; if (trace && trace.length < 1440) trace.push(this.last); }
+      out[i] = (k ? sum / k : this.last) * .5;
+    }
+    return out;
+  }
+}
+// noughts and crosses
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const winLine = b => LINES.find(l => b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]);
+const memo = new Map();
+function score(b, p) {                          // value for the player p, about to move
+  if (winLine(b)) return -1;
+  if (b.every(x => x)) return 0;
+  const key = b.map(x => x || '-').join('') + p;
+  if (!memo.has(key)) {
+    let best = -2;
+    for (let i = 0; i < 9; i++) if (!b[i]) { b[i] = p; best = Math.max(best, -score(b, p === 'X' ? 'O' : 'X')); b[i] = ''; }
+    memo.set(key, best);
+  }
+  return memo.get(key);
+}
+function chooseMove(b, p, skill, rnd = Math.random) {
+  let moves = [...Array(9).keys()].filter(i => !b[i]);
+  if (rnd() < skill) {
+    const vals = moves.map(i => { b[i] = p; const v = -score(b, p === 'X' ? 'O' : 'X'); b[i] = ''; return v; });
+    const top = Math.max(...vals);
+    moves = moves.filter((_, j) => vals[j] === top);
+  }
+  return moves[Math.floor(rnd() * moves.length)];
+}
+// connect four: 7 columns x 6 rows, row 0 is the bottom
+const drop = (g, c) => { for (let r = 0; r < 6; r++) if (!g[r * 7 + c]) return r; return -1; };
+function four(g, r, c, p) {
+  return [[0,1],[1,0],[1,1],[1,-1]].some(([dr, dc]) => {
+    let n = 1;
+    for (const s of [1, -1]) for (let k = 1; k < 4; k++) {
+      const y = r + dr * k * s, x = c + dc * k * s;
+      if (y < 0 || y > 5 || x < 0 || x > 6 || g[y * 7 + x] !== p) break;
+      n++;
+    }
+    return n >= 4;
+  });
+}
+function chooseColumn(g, p, skill, rnd = Math.random) {
+  const open = [0,1,2,3,4,5,6].filter(c => drop(g, c) >= 0);
+  if (rnd() < skill) for (const who of [p, p === 'R' ? 'Y' : 'R']) {   // win, else block
+    const c = open.find(c => four(g, drop(g, c), c, who));
+    if (c !== undefined) return c;
+  }
+  return open[Math.floor(rnd() * open.length)];
+}
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const TYPES = [['beep','Beep','var(--red)'],['snare','Snare','var(--ink)'],['kick','Kick','var(--green)'], ['mel','Tune','var(--plum)']];
+const ROWNOTES = [['A',220],['C',261.63],['D',293.66],['E',329.63],['G',392],['A',440]]; // bottom to top
+const RELEASE = [.5,1,2,3,4,6,8];                 // steps, one per column
+const NOTES = [523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.5,1568]; // one per square
+let S = { hits: [], notes: [], wins: { X:0, O:0, D:0 }, locked: false, sliders: {} };
+let four4, starter4 = 'R', wait4 = 0, forced4 = null, entry = 0;
+let game, starter = 'X', step = 0, wait = 0, forced = null;
+let ctx, out, engine = new Beeper(), playing = false, nextSample = 0, timer, sources = new Set(), ui = [];
+
+const newGame = () => { game = { b: Array(9).fill(''), p: starter, over: false, line: null }; starter = starter === 'X' ? 'O' : 'X'; };
+newGame();
+const newFour = () => { four4 = { g: Array(42).fill(''), p: starter4, over: false, last: -1, msg: '' }; starter4 = starter4 === 'R' ? 'Y' : 'R'; };
+newFour();
+
+const secsFor = col => RELEASE[col] * 15 / $('bpm').value;
+const trimNotes = () => { S.notes = S.notes.slice(-$('keepm').value); };
+function move4(at) {
+  const f = four4;
+  if (f.over) { newFour(); return null; }
+  const c = forced4 !== null && drop(f.g, forced4) >= 0 ? forced4 : chooseColumn(f.g, f.p, $('skill').value / 100);
+  forced4 = null;
+  const r = drop(f.g, c);
+  f.g[r * 7 + c] = f.p; f.last = r * 7 + c;
+  if (!S.locked) { S.notes = S.notes.filter(n => n.step !== at); S.notes.push({ step: at, row: r, col: c }); trimNotes(); }
+  f.msg = 'Note ' + ROWNOTES[r][0] + ', release ' + RELEASE[c] + (S.locked ? ' (bound)' : '');
+  if (four(f.g, r, c, f.p)) { f.over = true; f.msg = (f.p === 'R' ? 'Agatha' : 'Morwen') + ' joins four'; }
+  else if (f.g.every(x => x)) { f.over = true; f.msg = 'The board is full'; }
+  else f.p = f.p === 'R' ? 'Y' : 'R';
+  return { row: r, col: c };
+}
+const playNote = (eng, n) => eng.trigger('mel', ROWNOTES[n.row][1], secsFor(n.col));
+const discs = [];
+for (let r = 5; r >= 0; r--) {
+  $('c4').appendChild(document.createElement('span')).textContent = ROWNOTES[r][0];
+  for (let c = 0; c < 7; c++) {
+    const d = discs[r * 7 + c] = $('c4').appendChild(document.createElement('button'));
+    d.setAttribute('aria-label', 'column ' + (c + 1) + ', row ' + (r + 1));
+    d.onclick = () => {
+      if (four4.over && playing) return;
+      if (!four4.over && drop(four4.g, c) < 0) return;
+      if (playing) { forced4 = c; $('msg4').textContent = 'Next disc: column ' + (c + 1); return; }
+      if (four4.over) newFour();          // stopped: each tap writes the next step
+      forced4 = c;
+      const n = move4(entry); entry = (entry + 1) % 16;
+      audition('mel', n); draw(view(-1));
+    };
+  }
+}
+$('c4').appendChild(document.createElement('span'));
+RELEASE.forEach(x => $('c4').appendChild(document.createElement('span')).textContent = x === .5 ? '\u00bd' : x);
+
+const cells = [...Array(9).keys()].map(i => {
+  const c = $('board').appendChild(document.createElement('button'));
+  c.setAttribute('aria-label', 'square ' + (i + 1));
+  c.onclick = () => { if (!game.over && !game.b[i]) { forced = i; $('msg').textContent = 'Next mark: square ' + (i + 1); if (!playing) { move(-1); draw(view(-1)); } } };
+  return c;
+});
+const rows = TYPES.map(([type, name, col]) => {
+  const r = $('grid').appendChild(document.createElement('div'));
+  r.className = 'row'; r.style.color = col;
+  const label = r.appendChild(document.createElement('button'));
+  label.textContent = name; label.style.color = col;
+  label.onclick = () => audition(type);
+  return [...Array(16)].map(() => { const d = r.appendChild(document.createElement('div')); d.className = 'cell'; return d; });
+});
+
+function addHit(at, type, freq) {
+  if (S.locked) return;
+  S.hits = S.hits.filter(h => !(h.step === at && h.type === type));
+  S.hits.push({ step: at, type, freq });
+  trim();
+}
+const trim = () => { S.hits = S.hits.slice(-$('keep').value); };
+
+// one move; a finished board stays up for one move, then clears
+function move(at) {
+  if (game.over) { newGame(); return; }
+  const i = forced !== null && !game.b[forced] ? forced : chooseMove(game.b, game.p, $('skill').value / 100);
+  forced = null;
+  game.b[i] = game.p;
+  game.line = winLine(game.b);
+  if (game.line || game.b.every(x => x)) {
+    game.over = true;
+    const res = game.line ? game.p : 'D';
+    S.wins[res]++;
+    const slot = at < 0 ? step : at;
+    addHit(slot, { X:'beep', O:'snare', D:'kick' }[res], NOTES[i]);
+  } else game.p = game.p === 'X' ? 'O' : 'X';
+}
+const view = at => ({ at, b: [...game.b], over: game.over, line: game.line, p: game.p, hits: [...S.hits, ...S.notes.map(n => ({ ...n, type: 'mel' }))], wins: { ...S.wins }, g: [...four4.g], last: four4.last, msg4: four4.msg });
+
+function draw(v) {
+  cells.forEach((c, i) => { c.textContent = v.b[i]; c.className = (v.b[i] === 'O' ? 'o' : '') + (v.line && v.line.includes(i) ? ' win' : ''); });
+  if (v.over) $('msg').textContent = v.line ? (v.p === 'X' ? 'Agatha wins: a beep' : 'Morwen wins: a snare') : 'A draw: a kick';
+  else if (v.b.some(x => x) || playing) $('msg').textContent = (v.p === 'X' ? 'Agatha' : 'Morwen') + ' ponders';
+  if (v.over && S.locked) $('msg').textContent += ' (bound)';
+  rows.forEach((r, t) => r.forEach((d, s) => d.className = 'cell' + (v.hits.some(h => h.step === s && h.type === TYPES[t][0]) ? ' on' : '') + (s === v.at ? ' now' : '')));
+  discs.forEach((d, i) => d.className = v.g[i] + (i === v.last ? ' last' : ''));
+  if (v.msg4) $('msg4').textContent = v.msg4;
+  $('sx').textContent = v.wins.X; $('so').textContent = v.wins.O; $('sd').textContent = v.wins.D;
+  const now = v.hits.filter(h => h.step === v.at).map(h => h.type);
+  $('stage').classList.toggle('flare', now.length > 0);
+  reachFor(v);
+}
+// Agatha plays X and red from the left, Morwen plays O and ochre from the right.
+const hands = [0, 1].map(() => ({ target: null, x: null, y: null, until: 0 }));
+let seenB = Array(9).fill(''), seenG = Array(42).fill(''), reaching = false;
+function reachFor(v) {
+  const reach = (who, el) => { hands[who].target = el; hands[who].until = performance.now() + 320; };
+  v.b.forEach((m, i) => { if (m && !seenB[i]) reach(m === 'X' ? 0 : 1, cells[i]); });
+  v.g.forEach((m, i) => { if (m && !seenG[i]) reach(m === 'R' ? 0 : 1, discs[i]); });
+  seenB = v.b; seenG = v.g;
+  if (!reaching) { reaching = true; requestAnimationFrame(moveArms); }
+}
+function moveArms(t) {
+  const box = $('stage').getBoundingClientRect(), k = box.width / 800;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let busy = false;
+  hands.forEach((h, who) => {
+    const dir = who ? -1 : 1, sx = (who ? 645 : 155) * k, sy = 262 * k;
+    let tx = (who ? 565 : 235) * k, ty = 296 * k;          // at rest on the table edge
+    if (h.target && t < h.until) {
+      const r = h.target.getBoundingClientRect();
+      tx = r.left - box.left + r.width / 2; ty = r.top - box.top + r.height / 2; busy = true;
+    }
+    if (h.x === null || still) { h.x = tx; h.y = ty; }
+    h.x += (tx - h.x) * .3; h.y += (ty - h.y) * .3;
+    if (Math.abs(tx - h.x) + Math.abs(ty - h.y) > 1) busy = true;
+    const ex = (sx + h.x) / 2, ey = Math.min(sy, h.y) - 30 * k;         // raised elbow
+    const a = Math.atan2(h.y - ey, h.x - ex), ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux;
+    const at = (along, side) => `${h.x + ux * along * k + px * side * k} ${h.y + uy * along * k + py * side * k}`;
+    const wrist = -44;
+    $('arm' + who).innerHTML =
+      `<path d="M${sx} ${sy - 16 * k}Q${ex} ${ey - 20 * k} ${at(wrist, -9 * dir)}L${at(wrist - 6, 11 * dir)}Q${ex} ${ey + 22 * k} ${sx} ${sy + 16 * k}Z" fill="${who ? '#5c2350' : '#2b1a0e'}" stroke="#2b1a0e" stroke-width="${2.5 * k}" opacity=".82"/>` +
+      `<path d="M${at(wrist, -6)}L${at(-24, -8)}L${at(-2, -9)}L${at(-18, -3)}L${at(2, 0)}L${at(-18, 3)}L${at(-4, 10)}L${at(-24, 7)}L${at(-28, 16)}L${at(wrist, 6)}Z" fill="#e8d6a8" stroke="#2b1a0e" stroke-width="${2.2 * k}" stroke-linejoin="round"/>`;
+  });
+  if (busy) requestAnimationFrame(moveArms); else reaching = false;
+}
+addEventListener('resize', () => { hands.forEach(h => h.x = null); if (!reaching) { reaching = true; requestAnimationFrame(moveArms); } });
+function drawScope(bits) {
+  const g = $('scope').getContext('2d');
+  g.clearRect(0, 0, 720, 44); g.strokeStyle = '#2b1a0e'; g.lineWidth = 1.5; g.beginPath();
+  bits.forEach((b, i) => { const x = i / 2, y = b ? 6 : 38; i ? g.lineTo(x, y) : g.moveTo(x, y); g.lineTo(x + .5, y); });
+  g.stroke();
+}
+
+function audio() {
+  if (!ctx) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 30;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9000;
+    hp.connect(lp).connect(ctx.destination); out = hp;
+  }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+function emit(samples, when) {
+  const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+  buf.getChannelData(0).set(samples);
+  const src = ctx.createBufferSource(); src.buffer = buf; src.connect(out); src.start(when);
+  sources.add(src); src.onended = () => sources.delete(src);
+}
+function audition(type, note) {
+  audio();
+  if (type === 'mel' && !note) note = S.notes[S.notes.length - 1] || { row: 0, col: 2 };
+  const fire = e => note ? playNote(e, note) : e.trigger(type);
+  if (playing) { fire(engine); return; }
+  sources.forEach(s => s.stop()); sources.clear();   // one sound at a time: still one bit
+  const e = new Beeper(), trace = []; fire(e);
+  const secs = note ? secsFor(note.col) + .05 : .4;
+  emit(e.render(new Float32Array(Math.round(ctx.sampleRate * secs)), ctx.sampleRate, trace), ctx.currentTime);
+  drawScope(trace);
+}
+function schedule() {
+  const sr = ctx.sampleRate;
+  if (nextSample < ctx.currentTime * sr) nextSample = Math.ceil((ctx.currentTime + .05) * sr);
+  while (nextSample < (ctx.currentTime + .2) * sr) {
+    if (wait <= 0) { move(step); wait = +$('rate').value; }
+    wait--;
+    if (wait4 <= 0) { move4(step); wait4 = +$('rate4').value; }
+    wait4--;
+    S.notes.filter(n => n.step === step).forEach(n => playNote(engine, n));
+    S.hits.filter(h => h.step === step).forEach(h => engine.trigger(h.type, h.freq));
+    const len = Math.round(sr * 15 / $('bpm').value), trace = [];
+    const samples = engine.render(new Float32Array(len), sr, trace);
+    emit(samples, nextSample / sr);
+    ui.push({ t: nextSample / sr, v: view(step), trace });
+    nextSample += len;
+    step = (step + 1) % 16;
+  }
+}
+function frame() {
+  while (ui.length && ui[0].t <= ctx.currentTime) { const u = ui.shift(); draw(u.v); if (u.trace.includes(1)) drawScope(u.trace); }
+  if (playing) requestAnimationFrame(frame);
+}
+function toggle() {
+  playing = !playing;
+  $('play').textContent = playing ? 'Stop' : 'Play';
+  if (playing) {
+    audio(); nextSample = 0; step = 0; wait = 0; wait4 = 0; engine = new Beeper();
+    timer = setInterval(schedule, 25); schedule(); requestAnimationFrame(frame);
+  } else {
+    clearInterval(timer); sources.forEach(s => s.stop()); sources.clear(); ui = [];
+    draw(view(-1));
+  }
+}
+$('play').onclick = toggle;
+$('lock').onclick = () => { S.locked = !S.locked; $('lock').setAttribute('aria-pressed', S.locked); };
+$('clear').onclick = () => { S.hits = []; S.notes = []; entry = 0; newFour(); $('msg4').textContent = 'Row is the note, column the release in steps'; S.wins = { X:0, O:0, D:0 }; ui.forEach(u => { Object.assign(u.v, view(u.v.at)); }); draw(view(-1)); };
+addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); toggle(); } });
+const sliders = [...document.querySelectorAll('input[type=range]')];
+const label = el => el.parentNode.querySelector('span').textContent = el.value + (el.id === 'skill' ? '%' : '');
+function start(data) {
+  if (data && data.hits) S = { ...S, ...data };
+  sliders.forEach(el => {
+    if (S.sliders[el.id]) el.value = S.sliders[el.id];
+    label(el);
+    el.oninput = () => { S.sliders[el.id] = el.value; label(el); if (el.id === 'keep') trim();
+      if (el.id === 'keepm') trimNotes();
+      if (!playing) draw(view(-1)); };
+  });
+  $('lock').setAttribute('aria-pressed', S.locked);
+  draw(view(-1));
+  $('msg').textContent = 'Press Play to wake the witches';
+  window.claude?.hot?.snapshot(() => S);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+</script>
+</body>
+</html>

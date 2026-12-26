@@ -1,0 +1,217 @@
+# The Grimoire of OXO-48K in the host simulator: the games, the pattern, the controls, saving.
+#   oxo/build/host/oxo_host oxo/tests/basic.txt oxo/build/host
+wait 600
+expect run 0
+expect bpm 112
+expect skill 60
+expect keep 10
+expect rate 1
+expect keepm 8
+expect rate4 2
+expect page 0
+expect locked 0
+expect nhits 0
+expect nnotes 0
+
+# the encoders clamp at the browser's slider limits
+turn SELECT 200
+wait 30
+expect bpm 200
+turn SELECT -400
+wait 30
+expect bpm 60
+turn SELECT 52
+wait 30
+expect bpm 112
+turn ALGO 100
+wait 30
+expect skill 100
+turn ALGO -200
+wait 30
+expect skill 0
+turn ALGO 60
+wait 30
+expect skill 60
+turn K1 10
+wait 30
+expect rate 4
+turn K1 -10
+wait 30
+expect rate 1
+turn K2 10
+wait 30
+expect rate4 8
+turn K2 -10
+wait 30
+expect rate4 1
+turn K2 1
+wait 30
+expect rate4 2
+turn K3 50
+wait 30
+expect keep 32
+turn K3 -50
+wait 30
+expect keep 2
+turn K3 8
+wait 30
+expect keep 10
+turn K4 20
+wait 30
+expect keepm 16
+turn K4 -20
+wait 30
+expect keepm 1
+turn K4 7
+wait 30
+expect keepm 8
+
+# SEQ: which board the keys play on (OXO squares / TUNE columns)
+tap SEQ
+wait 30
+expect page 1
+tap SEQ
+wait 30
+expect page 0
+
+# Bind the Spell (GLO) holds the pattern
+tap GLO
+wait 30
+expect locked 1
+tap GLO
+wait 30
+expect locked 0
+
+# stopped: keys force the next OXO move at once (square 5 is the centre)
+tapkey 4
+wait 30
+expect sq4 1
+expect np 2
+# stopped: TUNE keys write the next step (the entry cursor) as a melody note, audibly
+tap SEQ
+wait 30
+tapkey 3
+wait 30
+expect c4col3 1
+expect nnotes 1
+expect note0step 0
+expect note0row 0
+expect note0col 3
+expect entry 1
+expect aud > 0
+wait 600
+expect aud 0
+# Banish clears hits, notes and wins and starts a fresh Connect Four (not the OXO game)
+tap HOME
+wait 30
+expect nnotes 0
+expect nhits 0
+expect c4col3 0
+expect entry 0
+expect sq4 1
+expect winsx 0
+expect winso 0
+expect winsd 0
+tap SEQ
+wait 30
+expect page 0
+
+# auditions: FX beep, ENV snare, LFO kick, EDIT tune
+tap FX
+wait 30
+expect aud > 1000
+wait 500
+expect aud 0
+tap ENV
+wait 30
+expect aud > 1000
+wait 600
+tap LFO
+wait 30
+expect aud > 1000
+wait 600
+tap EDIT
+wait 30
+expect aud > 1000
+wait 600
+expect aud 0
+
+# play: step 0 fires at once (a move and a note), the pattern fills
+tap HOME
+wait 30
+seed 12345
+tap PLAY
+wait 30
+expect run 1
+expect nnotes >0
+expect note0step 0
+wait 12000
+expect step <16
+expect nnotes >0
+expect nhits >0
+expect winsx >0
+# Bind during play: the games go on, the pattern stays as it is
+tap GLO
+wait 30
+expect locked 1
+tap PLAY
+wait 30
+expect run 0
+expect nnotes > 0
+tap HOME
+wait 30
+expect nnotes 0
+expect nhits 0
+tap GLO
+wait 30
+expect locked 0
+
+# sound: it is loud while playing and silent when stopped
+tap PLAY
+wait 500
+peakreset
+wait 800
+expect peak_db_min -40
+tap PLAY
+wait 100
+peakreset
+wait 300
+expect peak_db_max -60
+
+# SAVE keeps the settings and the pattern across a reboot
+tap HOME
+wait 30
+turn SELECT 20
+wait 30
+expect bpm 132
+tap PLAY
+wait 2500
+tap PLAY
+wait 50
+expect nnotes > 0
+expect dirty 1
+tap SAVE
+wait 30
+expect dirty 0
+reboot
+wait 600
+expect bpm 132
+expect nnotes > 0
+expect run 0
+# a saved note is a melody note at a step the games wrote
+expect note0step <16
+expect note0row <6
+expect note0col <7
+
+# the screen reader hears the whole screen, and each control says what it did
+listen
+wait 50
+said OXO-48K
+turn SELECT -1
+wait 30
+said TEMPO 131
+tap SEQ
+wait 30
+said KEYS TUNE
+tap SEQ
+wait 30

@@ -1,0 +1,20 @@
+# The manual's screenshots (app/docs/img): ./build.sh --host, then
+#   app/build/host/oxo_host app/tests/screens.txt app/docs/img
+wait 600
+shot screen-ready.png
+seed 12345
+tap PLAY
+wait 3400
+shot screen-playing.png
+wait 900
+shot screen-main.png
+wait 900
+tap GLO
+wait 1400
+shot screen-bound.png
+tap GLO
+tap SEQ
+wait 1200
+shot screen-tune.png
+tap PLAY
+wait 50

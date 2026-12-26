@@ -1,0 +1,21 @@
+# The Grimoire of OXO-48K build settings (fm1-base tools/build.py)
+name = "OXO"                   # names the build's files; APP_NAME is in app.h
+title = "GRIMOIRE OF OXO-48K"  # the name hubs show
+id_prefix = "FM-1_46"          # package identity (each firmware its own): verify against Firmware Hub before first public release
+usb_manufacturer = "grimoire-of-oxo"
+usb_product = "OXO-48K FM-1"
+words = "words.tsv"
+ble = false                    # no MIDI or Bluetooth: the beeper only
+ble_central = false
+companion = true               # the saved settings as a file for a page (app.h APP_FILE_OBJS)
+# the site (tools/make_site.py, tools/publish_site.sh)
+tagline = "Two witches play noughts and crosses and Connect Four; their games make a 1-bit tune"
+repo = "https://github.com/garyburton/grimoire-of-oxo"
+licence = "MPL-2.0"
+credits = "Built on fm1-base (Charles Vestal) and felucca-bsp; ported from the browser app The Grimoire of OXO-48K."
+author = "Gary Burton"
+description = "The Grimoire of OXO-48K: a 1-bit drum and melody machine drawn as a page from an old witchcraft book, where two witches play noughts and crosses to write drum hits into a 16-step loop and Connect Four to write a melody. All sound is a single on/off beeper signal, with a candle that flares and hands that reach for every move."
+tags = ["synth", "drum-machine", "sequencer", "generative", "game"]
+install = "https://garyburton.github.io/grimoire-of-oxo/install/"
+site = "https://garyburton.github.io/grimoire-of-oxo/"
+screenshot = "docs/img/screen-main.png"
