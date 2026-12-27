@@ -57,7 +57,7 @@ screen reader on reads the screen's name):
 - **The table** (OCT-, the screen the FM-1 boots on): the witches, the boards, the messages and the key.
 - **The pattern** (OCT+): the sequencer, given the whole page.
 
-![OXO-48K's table screen at rest: the witches, moon and candle above the table, the two boards](img/screen-ready.png "OXO-48K at rest: the table screen")
+![OXO-48K's table screen at rest: the witches, moon and candle above the table, the two boards and the readout](img/screen-ready.png "OXO-48K at rest: the table screen")
 
 **The table** shows the witches and their games:
 

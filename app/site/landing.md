@@ -9,7 +9,13 @@ Connect Four writes the melody — the row is the note, the column the release i
 is a single on/off beeper signal; the candle flares on every hit and the witches' hands reach for
 every mark.
 
-![GRIMOIRE OF OXO-48K playing: the two witches at the table, the boards, the step grid and the 1-bit scope](manual/img/screen-main.png "GRIMOIRE OF OXO-48K on the FM-1's screen")
+The page is split into two screens: **the table** (OCT-), with the witches and their games, and
+**the pattern** (OCT+), which gives the 16-step sequencer grid and the 1-bit scope the whole page.
+The keys' LEDs mirror the pattern as it plays.
+
+![GRIMOIRE OF OXO-48K on the table screen: the two witches, the noughts and crosses board, the Connect Four board and the key](manual/img/screen-main.png "GRIMOIRE OF OXO-48K on the FM-1's screen")
+
+![GRIMOIRE OF OXO-48K on the pattern screen: the four tracks across sixteen steps, the current step outlined, and the 1-bit scope](manual/img/screen-pattern.png "The pattern screen: the sequencer at full size")
 
 This is version {{VERSION}}. You install it at your own risk, and the installer can put M-VAVE's own firmware back.
 
