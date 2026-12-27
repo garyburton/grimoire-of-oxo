@@ -16,5 +16,10 @@ tap GLO
 tap SEQ
 wait 1200
 shot screen-tune.png
+tap OCT+
+wait 1400
+shot screen-pattern.png
+tap OCT-
+wait 100
 tap PLAY
 wait 50

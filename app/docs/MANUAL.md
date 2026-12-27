@@ -23,7 +23,7 @@ assessment and the mapping are in `docs/PORT.md` at the repository root.
 ## Contents
 
 1. Install
-2. The screen
+2. The screens
 3. Controls
 4. The games and the pattern
 5. The engine
@@ -48,21 +48,45 @@ firmware back. For details, see felucca-bsp's `tools/fm1_rescue.sh`.
 
 ---
 
-## 2. The screen
+## 2. The screens
 
 The page is the browser app's own art, at 240 × 240: its witches, moon, candle and parchment, lettered in IM Fell.
+It is split across two screens, chosen with **OCT- / OCT+** (the app's message line says which, and turning the
+screen reader on reads the screen's name):
+
+- **The table** (OCT-, the screen the FM-1 boots on): the witches, the boards, the messages and the key.
+- **The pattern** (OCT+): the sequencer, given the whole page.
+
+![OXO-48K's table screen at rest: the witches, moon and candle above the table, the two boards](img/screen-ready.png "OXO-48K at rest: the table screen")
+
+**The table** shows the witches and their games:
 
 - **The witches**: Agatha on the left, Morwen on the right. Their arms rest at the table edge and sweep out to
   each mark and disc they place. The candle's flame flares while the current step has a hit or a note.
 - **The table**: Noughts and crosses on the left (winning cells turn gold), Connect Four on the right (the last
   disc is ringed). A red rule under a board shows that the keys play on it.
-- **The messages**: whose turn it is or who won, and the last Connect Four note and release. A control you move
-  shows its new value here, in red, for a moment.
-- **The key**: how often Agatha has won (beep), Morwen has won (snare) and the games were drawn (kick).
-- **The pattern**: Beep, Snare, Kick and Tune across 16 steps; the step now playing is outlined.
-- **The scope**: the beeper bit, which is only ever 0 or 1.
+- **The readout**: a parchment tag between the boards with the step now playing and the last note and
+  its release.
+- **The hint**: one line: whose turn it is or who won, or the last note during play; a control you
+  move shows its new value here, in red, for a moment.
+- **The key**, in two rows: how often Agatha has won (beep), Morwen has won (snare) and the games were
+  drawn (kick), and how many Tune notes the pattern holds. The witch whose turn it is is marked with
+  a `>` and underlined. Choosing a square or column with the keys outlines it in red.
+
+**The pattern** shows the sequencer:
+
+- **The status line** is anchored to the grid: the turn on the left, the last note on the right, under a
+  rule with a diamond. A control's message (red) replaces it for a moment.
+- **The beats**: I, II, III, IV above the four groups of four steps; the current beat is in dark ink.
+- **The pattern**: Beep, Snare, Kick and Tune across 16 steps. Each track has its name and a colour bar
+  on the left; empty steps are a faded outline, a hit or note a solid cell in the track's colour. The
+  step now playing has a vermilion frame and triangle, and a sounding cell flashes a light inset.
+- **The wave**: the scope, framed to the grid's width with a dotted midline; the beeper bit is only
+  ever 0 or 1, so the trace is a square wave.
 
 ![OXO-48K playing: Agatha wins with a beep, the winning line gold, an arm reaching for a disc](img/screen-playing.png "Agatha wins a game of noughts and crosses: a beep")
+
+![OXO-48K's pattern screen while playing: the four tracks across sixteen steps, the step now playing outlined, the 1-bit scope below](img/screen-pattern.png "The pattern screen: the sequencer at full size")
 
 ---
 
@@ -80,10 +104,12 @@ The page is the browser app's own art, at 240 × 240: its witches, moon, candle 
 | GLO | **Bind the Spell**: freezes the pattern (the LED is lit while bound). The games go on and the wins count, but no hits or notes are written |
 | HOME | **Banish**: clears the hits, the notes and the win counters, and starts a fresh Connect Four game (the Noughts and Crosses game in progress is left alone) |
 | SEQ | Which board the keys play on: OXO (Noughts and crosses squares) or TUNE (Connect Four columns). The board has a red rule under it, and the SEQ LED is lit for TUNE |
-| the keys | **OXO** (keys 0–8, F3 upward): square 1–9, row-major. **TUNE** (keys 0–6): column 1–7. While **playing**: the press chooses the next move (the witch plays that square or drops in that column at her next turn). While **stopped**: the move is played at once — in OXO the winner's hit is written at the next step, in TUNE the note is written at the next step (the entry cursor) and auditioned |
+| the keys | **OXO** (keys 0–8, F3 upward): square 1–9, row-major. **TUNE** (keys 0–6): column 1–7. While **playing**: the press chooses the next move (the witch plays that square or drops in that column at her next turn). While **stopped**: the move is played at once — in OXO the winner's hit is written at the next step, in TUNE the note is written at the next step (the entry cursor) and auditioned. The keys' LEDs mirror the pattern (see below) |
+| the key LEDs | **Read-only mirror of the pattern**, shown on both screens: the 16 white keys are steps 1–16, lit when the chosen track has a hit or note there (dim: the step now playing). The **first four black keys** choose the track: Beep, Snare, Kick, Tune (the chosen track's black key is lit). The keys never edit the pattern |
+| OCT- / OCT+ | The screen: **OCT-** the table (witches and games), **OCT+** the pattern (the sequencer grid and scope). The message line says SCREEN TABLE or SCREEN PATTERN |
 | FX / ENV / LFO / EDIT | Audition **Beep** / **Snare** / **Kick** / **Tune** (the last melody note, or row 0 / column 2 if there is none) |
 | SAVE | Store the settings and the pattern (the LED is lit while something has changed since the last save) |
-| OCT- / OCT+, ARP, REC, PRESET | unused |
+| ARP, REC, PRESET | unused |
 
 A stopped audition sounds once (drums as on a hit, Tune for its release). Auditioning while
 playing fires the voice into the live beeper at once, as the browser's row labels do.
@@ -159,8 +185,8 @@ over USB.
 
 GRIMOIRE OF OXO-48K tells a screen reader what is on its screen, through the
 [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/). When the reader starts listening
-it hears the name, whether it is playing, the tempo, Cunning, Bind, and which board the keys are
-on; then each control reports what it did ("TEMPO 120", "KEYS TUNE", "SAVED"). The emulator does
+it hears the name, whether it is playing, the tempo, Cunning, Bind, the screen (TABLE or PATTERN) and which board the keys are
+on; then each control reports what it did ("TEMPO 120", "KEYS TUNE", "SCREEN PATTERN", "SAVED"). The emulator does
 the same, with your own screen reader or its built-in voice.
 
 ---

@@ -34,6 +34,9 @@ typedef struct {
 static settings_t set;
 static uint8_t set_dirty;
 static uint8_t page;                     /* 0: keys choose OXO squares, 1: TUNE columns (SEQ) */
+static uint8_t view;                     /* 0: the table (witches, games, key); 1: the pattern (OCT+ / OCT-) */
+static uint8_t track_sel;                /* which track the key LEDs mirror: 0 Beep, 1 Snare, 2 Kick, 3 Tune */
+static int8_t picked_sq = -1, picked_col = -1;   /* the square / column the player last chose with the keys */
 
 #include "oxo_engine.c"
 
@@ -211,6 +214,7 @@ static void speak(void)
         text_cat(t, n);
         text_cat(t, " PERCENT. ");
         text_cat(t, set.locked ? "BOUND. " : "FREE. ");
+        text_cat(t, view ? "SCREEN PATTERN. " : "SCREEN TABLE. ");
         text_cat(t, "KEYS ");
         text_cat(t, page ? "TUNE." : "OXO.");
         ann_say(t, 0, ANN_NOW);
@@ -243,9 +247,32 @@ static void audition(uint8_t type, int row, int col)
     ui.redraw = 1;
 }
 
+/* The keys mirror the pattern, read-only: the 16 white keys are the 16 steps, and the first four
+ * black keys choose the track (Beep, Snare, Kick, Tune). The mirror shows on either screen. */
+static const uint8_t KEY_WHITE[16] = PLAT_WHITE_KEYS;
+static const uint8_t KEY_BLACK[11] = PLAT_BLACK_KEYS;
+
+static uint32_t key_mirror(void)
+{
+    uint32_t steps = 0, m = 1u << KEY_BLACK[track_sel < 4u ? track_sel : 0u];
+    uint8_t i;
+    if (track_sel < 3u) {
+        for (i = 0; i < set.nhits; i++)
+            if (set.hits[i].type == track_sel)
+                steps |= 1u << set.hits[i].step;
+    } else {
+        for (i = 0; i < set.nnotes; i++)
+            steps |= 1u << set.notes[i].step;
+    }
+    for (i = 0; i < 16u; i++)
+        if ((steps >> i) & 1u)
+            m |= 1u << KEY_WHITE[i];
+    return m;
+}
+
 static void input(void)
 {
-    uint32_t keys, btn = plat_buttons(), k, kdown, bdown;
+    uint32_t keys, btn = plat_buttons(), k, kdown, bdown, j;
     int32_t e;
     uint32_t now = plat_ms();
     touch_poll();
@@ -257,9 +284,15 @@ static void input(void)
         uint32_t bit = 1u << k;
         if (!(kdown & bit))
             continue;
+        for (j = 0; j < 4u; j++)                     /* the first four black keys choose the track mirrored */
+            if (k == KEY_BLACK[j]) {
+                track_sel = (uint8_t)j;
+                ui.redraw = 1;
+            }
         if (page == 0) {                             /* OXO: squares 1..9, row-major (keys 0..8) */
             if (k < 9u && !nover && !nb[k]) {
                 force_sq = (int8_t)k;
+                picked_sq = (int8_t)k;
                 app_say("NEXT MARK", "SQUARE");
                 if (!running)
                     nc_move(-1);
@@ -271,6 +304,7 @@ static void input(void)
                     continue;
                 if (!cover && drop_col((int)k) < 0)
                     continue;
+                picked_col = (int8_t)k;
                 if (running) {
                     force_col = (int8_t)k;
                     app_say("NEXT DISC", "COLUMN");
@@ -312,6 +346,7 @@ static void input(void)
             set.nnotes = 0;
             set.wins[0] = set.wins[1] = set.wins[2] = 0;
             entry = 0;
+            picked_sq = picked_col = -1;
             new_four_c4();
             cmsg_kind = CM_INIT;
             set_dirty = 1;
@@ -320,6 +355,14 @@ static void input(void)
         case B_SEQ:
             page ^= 1u;
             app_say("KEYS", page ? "TUNE" : "OXO");
+            break;
+        case B_OCTDN:                                /* the table: witches, games, key */
+            view = 0;
+            app_say("SCREEN", "TABLE");
+            break;
+        case B_OCTUP:                                /* the pattern: the sequencer grid and scope */
+            view = 1;
+            app_say("SCREEN", "PATTERN");
             break;
         case B_FX:
             audition(T_BEEP, -1, 0);
@@ -444,7 +487,8 @@ static void input(void)
     plat_glow(1);
     plat_leds((running ? 1u << B_PLAY : 0u) | (set.locked ? 1u << B_GLO : 0u) | (set_dirty ? 1u << B_SAVE : 0u)
                   | (page ? 1u << B_SEQ : 0u),
-              keys);
+              key_mirror());
+    plat_lights_mid(0u, running ? 1u << KEY_WHITE[cur_step & 15u] : 0u);   /* the step now playing */
 }
 
 void app_input_only(void) { input(); }
@@ -461,10 +505,17 @@ void app_input_only(void) { input(); }
 #define C_PLUM    RGB(92, 35, 80)
 #define C_HAND    RGB(232, 214, 168)
 
-#define GRID_X 27
-#define GRID_Y 205
-#define SCOPE_HI 233
-#define SCOPE_LO 236
+#define GRID_X0 30
+#define GRID_TOP 56
+#define GRID_ROW 34
+#define GRID_W 9
+#define GRID_H 132
+#define SCOPE_HI 201
+#define SCOPE_LO 227
+#define C_RULE   RGB(160, 130, 90)       /* faded ink: empty cells, rules, quiet labels */
+#define C_MID    RGB(120, 102, 74)       /* the beat numerals when they are not the current beat */
+#define C_VERM   RGB(170, 40, 20)        /* the pattern's playhead */
+#define C_SELRED RGB(160, 28, 18)        /* the square / column the keys have chosen */
 
 /* a (0..255) of colour c over the canvas pixel */
 static void blend(int32_t x, int32_t y, uint16_t c, uint32_t a)
@@ -714,6 +765,33 @@ static int step_has_hit(uint8_t s)        /* the browser flares on a drum or a n
     return 0;
 }
 
+/* the bare parchment of the page: art.h's paper tone, its grain and its edge shading. Covers the
+ * parts a screen does not need: the pattern's strip on the table screen, and the whole page but
+ * the title on the pattern screen. x0..x1, y0..y1 inclusive, inside the page's frame. */
+static void draw_paper(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
+{
+    int32_t x, y;
+    for (y = y0; y <= y1; y++)
+        for (x = x0; x <= x1; x++) {
+            int32_t dx = x < 237 - x ? x - 2 : 237 - x, dy = y < 237 - y ? y - 2 : 237 - y;
+            int32_t d = dx < dy ? dx : dy, s, n, r, g, b;
+            uint32_t h = (uint32_t)x * 2654435761u ^ (uint32_t)y * 2246822519u;
+            uint16_t c;
+            if (d < 0)
+                d = 0;
+            s = d >= 8 ? 256 : d * 32;               /* 0 at the frame, 256 from 8 px in */
+            h ^= h >> 15;
+            h *= 3266489917u;
+            h ^= h >> 16;
+            n = (int32_t)(h & 15u) - 7;              /* the grain, -7..+8 */
+            r = (172 * (256 - s) + (228 + n) * s) >> 8;
+            g = (143 * (256 - s) + (207 + n) * s) >> 8;
+            b = (98 * (256 - s) + (160 + n) * s) >> 8;
+            c = (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+            cv_px[(uint32_t)y * 240u + (uint32_t)x] = swap16(c);
+        }
+}
+
 static void draw_background(void)
 {
     uint16_t pal16[256];
@@ -750,6 +828,58 @@ static void draw_pieces(void)
     }
     /* which board the keys play on (SEQ) */
     cv_rect(page ? 139 : 24, 177, page ? 74 : 46, 1, C_RED);
+    if (picked_sq >= 0 && picked_sq < 9) {           /* the square the keys chose: a red inset border */
+        int32_t cx = ART_CELL[picked_sq][0], cy = ART_CELL[picked_sq][1];
+        cv_rect(cx - 9, cy - 9, 19, 2, C_SELRED);
+        cv_rect(cx - 9, cy + 8, 19, 2, C_SELRED);
+        cv_rect(cx - 9, cy - 9, 2, 19, C_SELRED);
+        cv_rect(cx + 8, cy - 9, 2, 19, C_SELRED);
+    }
+    if (picked_col >= 0 && picked_col < 7) {         /* the column the keys chose: a red border round it */
+        int32_t cx = ART_HOLE[picked_col][0];
+        int32_t yt = ART_HOLE[5 * 7 + picked_col][1], yb = ART_HOLE[picked_col][1];
+        int32_t x0 = cx - 5, y0 = yt - 5, w = 11, h = yb + 5 - y0 + 1;
+        cv_rect(x0, y0, w, 2, C_SELRED);
+        cv_rect(x0, y0 + h - 2, w, 2, C_SELRED);
+        cv_rect(x0, y0, 2, h, C_SELRED);
+        cv_rect(x0 + w - 2, y0, 2, h, C_SELRED);
+    }
+}
+
+/* the parchment tag between the two boards: the step now playing, and the last note and its release */
+static void draw_readout(void)
+{
+    static const char *const REL[7] = {"\xbd", "1", "2", "3", "4", "6", "8"};
+    char t[16], a[16], b[16];
+    int32_t w;
+    draw_paper(88, 120, 127, 167);
+    cv_rect(88, 120, 40, 1, C_INK);
+    cv_rect(88, 167, 40, 1, C_INK);
+    cv_rect(88, 120, 1, 48, C_INK);
+    cv_rect(127, 120, 1, 48, C_INK);
+    t[0] = 0;
+    text_cat(t, "Step ");
+    cat_int(t, (int32_t)(running ? cur_step : prep_step) + 1);
+    w = fell_w(&FELL_SC, t);
+    fell_text(108 - w / 2, 125, &FELL_SC, t, C_INK);
+    a[0] = 0;
+    b[0] = 0;
+    if (cmsg_kind == CM_NOTE) {
+        char c[2];
+        c[0] = ROWNOTE_NAME[cmsg_row < 6u ? cmsg_row : 0u];
+        c[1] = 0;
+        text_cat(a, "Note ");
+        text_cat(a, c);
+        text_cat(b, "Rel ");
+        text_cat(b, REL[cmsg_col < 7u ? cmsg_col : 0u]);
+    } else {
+        text_cat(a, "Note -");
+        text_cat(b, "Rel -");
+    }
+    w = fell_w(&FELL_SC, a);
+    fell_text(108 - w / 2, 137, &FELL_SC, a, C_INK);
+    w = fell_w(&FELL_SC, b);
+    fell_text(108 - w / 2, 149, &FELL_SC, b, C_INK);
 }
 
 static void centred(int32_t cx, int32_t y, const char *s, uint16_t c)
@@ -757,15 +887,17 @@ static void centred(int32_t cx, int32_t y, const char *s, uint16_t c)
     fell_text(cx - fell_w(&FELL_IT, s) / 2, y, &FELL_IT, s, c);
 }
 
-/* the browser's two lines under the table: the noughts on the left, the Connect Four on the right */
-static void draw_msgs(void)
+/* The italic line. On the table one hint is centred: the turn, the result, or the last note; on the
+ * pattern screen two lines are anchored to the grid (the turn at x=30, the last note ending at x=231).
+ * A control's own message (red) replaces either for a moment. */
+static void draw_msgs(int32_t y, int anchored)
 {
     static const char *const REL[7] = {"\xbd", "1", "2", "3", "4", "6", "8"};
-    char t[48];
-    const int32_t y = 182;
+    char t[64], u[64];
+    uint32_t i;
     t[0] = 0;
+    u[0] = 0;
     if (plat_ms() < ui.msg_until) {                  /* what a control just did */
-        uint32_t i;
         text_cat(t, ui.msg[0]);
         if (ui.msg[1][0]) {
             text_cat(t, " ");
@@ -781,95 +913,174 @@ static void draw_msgs(void)
         text_cat(t, nmask ? (np == 1u ? "Agatha wins: a beep" : "Morwen wins: a snare") : "A draw: a kick");
         if (set.locked)
             text_cat(t, " (bound)");
+    } else if (running) {
+        text_cat(t, np == 1u ? "Agatha ponders" : "Morwen ponders");
     } else {
-        int any = 0, i;
-        for (i = 0; i < 9; i++)
-            if (nb[i])
-                any = 1;
-        text_cat(t, any || running ? (np == 1u ? "Agatha ponders" : "Morwen ponders") : "Press Play to wake");
+        text_cat(t, "Press Play to wake");
     }
-    centred(72, y, t, C_INK);
-
-    t[0] = 0;
     switch (cmsg_kind) {
     case CM_NOTE: {
         char c[2];
         c[0] = ROWNOTE_NAME[cmsg_row < 6u ? cmsg_row : 0u];
         c[1] = 0;
-        text_cat(t, "Note ");
-        text_cat(t, c);
-        text_cat(t, ", release ");
-        text_cat(t, REL[cmsg_col < 7u ? cmsg_col : 0u]);
+        text_cat(u, "Note ");
+        text_cat(u, c);
+        text_cat(u, ", release ");
+        text_cat(u, REL[cmsg_col < 7u ? cmsg_col : 0u]);
         if (cmsg_bound && !nover)
-            text_cat(t, " (bound)");
+            text_cat(u, " (bound)");
         break;
     }
     case CM_JOINS:
-        text_cat(t, cmsg_who == 1u ? "Agatha joins four" : "Morwen joins four");
+        text_cat(u, cmsg_who == 1u ? "Agatha joins four" : "Morwen joins four");
         break;
     case CM_FULL:
-        text_cat(t, "The board is full");
+        text_cat(u, "The board is full");
         break;
     default:
-        text_cat(t, "Row is note, column release");
+        text_cat(u, "Row is note, column release");
         break;
     }
-    centred(170, y, t, C_INK);
+    if (anchored) {
+        int32_t w;
+        fell_text(GRID_X0, y, &FELL_IT, t, C_INK);
+        if (u[0]) {
+            w = fell_w(&FELL_IT, u);
+            fell_text(232 - w, y, &FELL_IT, u, C_INK);
+        }
+        return;
+    }
+    if (!nover && running) {
+        if (cmsg_kind == CM_JOINS || cmsg_kind == CM_FULL) {
+            t[0] = 0;
+            text_cat(t, u);
+        } else if (cmsg_kind == CM_NOTE && u[0]) {
+            if (u[0] >= 'A' && u[0] <= 'Z')
+                u[0] = (char)(u[0] + 32);
+            text_cat(t, ", ");
+            text_cat(t, u);
+        }
+    }
+    centred(120, y, t, C_INK);
 }
 
-/* the browser's key: who wins what, and how often */
+/* one stat of the key: name at the left of its column, the count right-aligned; the witch whose turn
+ * it is gets a > before her name and an underline under it */
+static void stat_row(int32_t x0, int32_t x1, int32_t y, const char *name, int32_t n, uint16_t col, int marker)
+{
+    char num[12];
+    int32_t end, w;
+    int_text(n, num);
+    if (marker)
+        fell_text(x0 - 8, y, &FELL_SC, ">", col);
+    end = fell_text(x0, y, &FELL_SC, name, col);
+    w = fell_w(&FELL_SC, num);
+    fell_text(x1 - w, y, &FELL_SC, num, col);
+    if (marker)
+        cv_rect(x0, y + 12, end - x0, 1, col);
+}
+
+/* the key, two rows: who wins what and how often, and Tune's note count */
 static void draw_key(void)
 {
-    static const char *const NAME[3] = {"Agatha: beep ", "Morwen: snare ", "Draw: kick "};
-    static const uint16_t COL[4] = {C_RED, C_INK, C_GREEN, C_PLUM};
-    char t[4][24];
-    int32_t i, total = 0, gap, x;
-    for (i = 0; i < 3; i++) {
-        t[i][0] = 0;
-        text_cat(t[i], NAME[i]);
-        cat_int(t[i], set.wins[i]);
-    }
-    t[3][0] = 0;
-    text_cat(t[3], "Tune");
-    for (i = 0; i < 4; i++)
-        total += fell_w(&FELL_SC, t[i]);
-    gap = (228 - total) / 3;
-    gap = gap > 14 ? 14 : gap < 3 ? 3 : gap;
-    x = 120 - (total + 3 * gap) / 2;
-    for (i = 0; i < 4; i++)
-        x = fell_text(x, 193, &FELL_SC, t[i], COL[i]) + gap;
+    int ag = !nover && np == 1u, mo = !nover && np == 2u;
+    stat_row(13, 112, 193, "Agatha: beep", (int32_t)set.wins[0], C_RED, ag);
+    stat_row(128, 230, 193, "Morwen: snare", (int32_t)set.wins[1], C_INK, mo);
+    stat_row(13, 112, 210, "Draw: kick", (int32_t)set.wins[2], C_GREEN, 0);
+    stat_row(128, 230, 210, "Tune: notes", (int32_t)set.nnotes, C_PLUM, 0);
 }
 
+/* the column's x on the pattern screen: 9 px cells, 3 px inside a beat's steps, 11 px between beats */
+static int32_t grid_x(int s)
+{
+    return GRID_X0 + s * 12 + (s / 4) * 4;
+}
+
+/* the pattern screen's grid: four tracks (Beep, Snare, Kick, Tune) across sixteen steps, in four beats
+ * marked I-IV. Empty cells are a faded outline, an event is a solid cell with a dark edge; the step
+ * now playing has a 2 px vermilion frame and a triangle, and flashes an inset in its lit cells */
 static void draw_grid(void)
 {
     static const uint16_t COL[4] = {C_RED, C_INK, C_GREEN, C_PLUM};
+    static const char *const NAME[4] = {"Beep", "Snare", "Kick", "Tune"};
+    static const char *const BEAT[4] = {"I", "II", "III", "IV"};
     int t, s, i;
-    for (i = 0; i < set.nhits; i++)
-        cv_rect(GRID_X + set.hits[i].step * 13 + 1, GRID_Y + set.hits[i].type * 7 + 1, 10, 4, COL[set.hits[i].type]);
-    for (i = 0; i < set.nnotes; i++)
-        cv_rect(GRID_X + set.notes[i].step * 13 + 1, GRID_Y + 3 * 7 + 1, 10, 4, COL[3]);
+    for (t = 0; t < 4; t++) {
+        int32_t cx = (grid_x(t * 4) + grid_x(t * 4 + 3) + GRID_W) / 2, w = fell_w(&FELL_SC, BEAT[t]);
+        fell_text(cx - w / 2, 42, &FELL_SC, BEAT[t], (running && (cur_step >> 2) == t) ? C_INK : C_MID);
+    }
+    for (t = 0; t < 4; t++) {
+        int32_t y = GRID_TOP + t * GRID_ROW, w = fell_w(&FELL_SC, NAME[t]);
+        fell_text(25 - w, y + 7, &FELL_SC, NAME[t], C_INK);
+        cv_rect(26, y + 1, 2, 24, COL[t]);
+        for (s = 0; s < 16; s++) {
+            int32_t x = grid_x(s);
+            cv_rect(x, y, GRID_W, 1, C_RULE);
+            cv_rect(x, y + 25, GRID_W, 1, C_RULE);
+            cv_rect(x, y, 1, 26, C_RULE);
+            cv_rect(x + GRID_W - 1, y, 1, 26, C_RULE);
+        }
+    }
+    for (i = 0; i < set.nhits; i++) {
+        int32_t x = grid_x(set.hits[i].step), y = GRID_TOP + set.hits[i].type * GRID_ROW;
+        cv_rect(x, y, GRID_W, 26, COL[set.hits[i].type]);
+    }
+    for (i = 0; i < set.nnotes; i++) {
+        int32_t x = grid_x(set.notes[i].step), y = GRID_TOP + 3 * GRID_ROW;
+        cv_rect(x, y, GRID_W, 26, COL[3]);
+    }
     if (!running)
         return;
-    s = cur_step;
-    for (t = 0; t < 4; t++) {                         /* the step now playing: an ink outline */
-        int32_t x = GRID_X + s * 13, y = GRID_Y + t * 7;
-        cv_rect(x - 1, y - 1, 14, 1, C_INK);
-        cv_rect(x - 1, y + 6, 14, 1, C_INK);
-        cv_rect(x - 1, y - 1, 1, 8, C_INK);
-        cv_rect(x + 12, y - 1, 1, 8, C_INK);
+    for (t = 0; t < 4; t++) {                        /* a lit cell on the step playing flashes an inset */
+        int on = 0;
+        if (t < 3) {
+            for (i = 0; i < set.nhits; i++)
+                if (set.hits[i].type == t && set.hits[i].step == cur_step)
+                    on = 1;
+        } else {
+            for (i = 0; i < set.nnotes; i++)
+                if (set.notes[i].step == cur_step)
+                    on = 1;
+        }
+        if (on) {
+            int32_t x = grid_x(cur_step), y = GRID_TOP + t * GRID_ROW;
+            cv_rect(x + 1, y + 1, GRID_W - 2, 1, C_PAPER);
+            cv_rect(x + 1, y + 24, GRID_W - 2, 1, C_PAPER);
+            cv_rect(x + 1, y + 1, 1, 24, C_PAPER);
+            cv_rect(x + GRID_W - 2, y + 1, 1, 24, C_PAPER);
+        }
+    }
+    {
+        int32_t x = grid_x(cur_step), y0 = GRID_TOP - 2;
+        cv_rect(x - 2, y0, 13, 2, C_VERM);
+        cv_rect(x - 2, y0 + GRID_H - 2, 13, 2, C_VERM);
+        cv_rect(x - 2, y0, 2, GRID_H, C_VERM);
+        cv_rect(x + GRID_W, y0, 2, GRID_H, C_VERM);
+        cv_rect(x + 2, 49, 5, 1, C_VERM);
+        cv_rect(x + 3, 50, 3, 1, C_VERM);
+        cv_rect(x + 4, 51, 1, 1, C_VERM);
     }
 }
 
+/* the 1-bit scope on the pattern screen, framed to the grid's width: rules at y 194 and 234, a dotted
+ * midline at 214, the trace 2 px thick between y 201 and 227 */
 static void draw_scope(void)
 {
     uint16_t n = trace_disp_n, i;
-    int32_t prev_y = SCOPE_LO;
+    int32_t prev_y = SCOPE_LO, xh;
+    cv_rect(GRID_X0, 194, 205, 1, C_INK);
+    cv_rect(GRID_X0, 234, 205, 1, C_INK);
+    for (xh = GRID_X0; xh <= GRID_X0 + 200; xh += 4)
+        cv_rect(xh, 214, 1, 1, C_RULE);
     for (i = 0; i < n; i++) {
-        int32_t x = 4 + (int32_t)(((uint32_t)i * 232u) / n);
+        int32_t x = GRID_X0 + 2 + (int32_t)(((uint32_t)i * 201u) / n);
         int32_t y = trace_disp[i] ? SCOPE_HI : SCOPE_LO;
-        if (y != prev_y)
-            cv_line(x, prev_y, x, y, C_INK);
-        cv_pset(x, y, C_INK);
+        if (y != prev_y) {
+            int32_t y0 = y < prev_y ? y : prev_y, y1 = y < prev_y ? prev_y : y;
+            cv_rect(x, y0, 1, y1 - y0 + 2, C_INK);
+        } else {
+            cv_rect(x, y, 1, 2, C_INK);
+        }
         prev_y = y;
     }
 }
@@ -877,13 +1088,27 @@ static void draw_scope(void)
 static void draw(void)
 {
     draw_background();
-    draw_pieces();
-    draw_msgs();
-    draw_key();
-    draw_grid();
-    draw_scope();
-    draw_arm(0);
-    draw_arm(1);
+    if (view == 0u) {                                /* the table: witches, games, readout, hint, key */
+        draw_pieces();
+        draw_readout();
+        draw_msgs(182, 0);
+        draw_paper(2, 205, 237, 237);                /* the pattern has its own screen */
+        draw_key();
+        draw_arm(0);
+        draw_arm(1);
+    } else {                                         /* the pattern: status, beats, grid, scope */
+        draw_paper(2, 14, 237, 237);                 /* the title band stays */
+        draw_msgs(24, 1);
+        cv_rect(GRID_X0, 41, 205, 1, C_RULE);        /* the rule under the status line, a 5x5 diamond */
+        cv_rect(130, 39, 1, 1, C_RULE);
+        cv_rect(129, 40, 3, 1, C_RULE);
+        cv_rect(128, 41, 5, 1, C_RULE);
+        cv_rect(129, 42, 3, 1, C_RULE);
+        cv_rect(130, 43, 1, 1, C_RULE);
+        draw_grid();
+        draw_scope();
+        fell_text(25 - fell_w(&FELL_SC, "Wave"), 208, &FELL_SC, "Wave", C_INK);
+    }
     cv_blit(0, 0);
 }
 
@@ -938,6 +1163,12 @@ int app_expect(const char *what, int *got)
         *got = running ? cur_step : prep_step;
     else if (!strcmp(what, "page"))
         *got = page;
+    else if (!strcmp(what, "view"))
+        *got = view;
+    else if (!strcmp(what, "track"))
+        *got = track_sel;
+    else if (!strcmp(what, "keys"))
+        *got = (int)key_mirror();
     else if (!strcmp(what, "bpm"))
         *got = set.bpm;
     else if (!strcmp(what, "skill"))

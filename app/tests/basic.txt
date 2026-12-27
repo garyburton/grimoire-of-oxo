@@ -215,3 +215,37 @@ wait 30
 said KEYS TUNE
 tap SEQ
 wait 30
+
+# OCT+ / OCT- choose the screen: the table (witches and games) or the pattern (the sequencer)
+tap OCT+
+wait 30
+expect view 1
+said SCREEN PATTERN
+tap OCT-
+wait 30
+expect view 0
+said SCREEN TABLE
+
+# the key LEDs mirror the pattern, read-only: the first four black keys choose the track shown,
+# the sixteen white keys its steps. Banish empties the pattern; TUNE's seven keys then write notes.
+tap HOME
+wait 30
+expect nhits 0
+expect nnotes 0
+tap SEQ
+wait 30
+expect page 1
+tapkey b1
+wait 30
+expect track 1
+expect keys 8
+tapkey b3
+wait 30
+expect track 3
+expect keys 257
+tapkey w0
+wait 30
+expect keys 261
+tap SEQ
+wait 30
+expect page 0

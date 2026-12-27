@@ -47,12 +47,19 @@ tick-for-tick and checked against the browser's own code (`app/tests/verify.sh`)
 | **HOME** | **Banish** — clear hits, notes and wins; a fresh Connect Four |
 | **SEQ** | Which board the keys play on: OXO ↔ TUNE (a red rule marks it; the LED is lit for TUNE) |
 | **keys 0–8 / 0–6** | OXO: choose square 1–9 (row-major). TUNE: choose column 1–7. Playing: force the next move; stopped: play it now (TUNE writes the next step) |
+| **key LEDs** | Read-only mirror of the pattern on either screen: the 16 white keys are steps 1–16 lit when the chosen track has an event there (dim: the step playing); the first four black keys choose the track (Beep, Snare, Kick, Tune) |
+| **OCT- / OCT+** | The screen: OCT- the table (witches and games), OCT+ the pattern (the sequencer grid and scope) |
 | **FX / ENV / LFO / EDIT** | Audition Beep / Snare / Kick / Tune |
 | **SAVE** | Store the settings and the pattern |
 
-## Screen
+## Screens
 
-![OXO-48K playing: the witches at the table, the boards, the step grid and the 1-bit scope](app/docs/img/screen-main.png)
+The page's art at 240 × 240 is split over two screens: **the table** (witches, games, messages, key) and
+**the pattern** (the sequencer grid at full size, with the 1-bit scope), chosen with OCT- / OCT+.
+
+![OXO-48K playing: the witches at the table, the boards, the messages and the key](app/docs/img/screen-main.png)
+
+![OXO-48K's pattern screen: the four tracks across sixteen steps and the 1-bit scope](app/docs/img/screen-pattern.png)
 
 The browser app's own art at 240 × 240 (parchment, witches, IM Fell lettering), with its arm animation and
 flaring candle. `tools/art/` regenerates `app/art.h` from the original HTML:
@@ -91,8 +98,8 @@ rendered beeper samples against the browser's `Beeper` (mean residual 1 LSB).
 
 ## Status
 
-v0.2 — the original art and arm animation on screen. v0.1 was the port: the beeper engine, both games and their pattern, the panel mapping and the
-parchment page. Host tests and the browser-engine fidelity check pass; host, web and device
+v0.3 — the page split into two screens (OCT- / OCT+: the table, and the pattern at full size) and the key LEDs mirroring the pattern. v0.2 added the
+original art and arm animation; v0.1 was the port: the beeper engine, both games and their pattern, the panel mapping and the parchment page. Host tests and the browser-engine fidelity check pass; host, web and device
 builds verified.
 
 Built on fm1-base (Charles Vestal) and felucca-bsp. MPL-2.0.
