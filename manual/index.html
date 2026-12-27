@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OXO: GRIMOIRE OF OXO-48K</title>
+<meta name="description" content="GRIMOIRE OF OXO-48K for OXO, a firmware for the M-VAVE FM-1.">
+<style>
+/* paper and ink: warm white paper, ink-blue type, vermilion for what is played, mustard for asides; a shade of the
+   paper for code and callouts (CTL-1's; a firmware may restyle its site) */
+:root {
+  --paper: #fbf8f1; --sheet: #efe9dc; --rule: #ddd4c2; --ink: #1e2b5a; --muted: #5d6585;
+  --hot: #e5482e; --hot-t: #f8d3c9; --cool: #d9a21b; --cool-t: #f5e4b8;
+  --hot-ink: #c23a22;                                 /* the vermilion as text: 4.5:1 on the paper */
+  color-scheme: light;
+}
+body {
+  background: var(--paper); color: var(--ink); margin: 0;
+  font: 400 17px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  padding-inline: 16px; padding-block: 32px 64px;
+}
+main { max-width: 46rem; margin: 0 auto; }
+.page > .site { max-width: 46rem; margin-inline: auto; }
+main:focus { outline: none; }
+h1, h2, h3 { font-family: inherit; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0 0 .4rem; letter-spacing: .02em; }
+h2 { font-size: 1.3rem; font-weight: 700; margin: 3rem 0 .8rem; padding-top: .8rem; border-top: 2px solid var(--ink); }
+h2 .num { color: var(--hot); margin-right: .5em; font-variant-numeric: tabular-nums; }
+h3 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .5rem; }
+p, li { max-width: 65ch; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin: .2rem 0; }
+li::marker { color: var(--hot); }
+strong { font-weight: 700; }
+a { color: var(--ink); text-decoration-color: var(--hot); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { background: var(--hot-t); }
+:focus-visible { outline: 3px solid var(--hot-ink); outline-offset: 2px; }
+.skip { position: absolute; left: 16px; top: -100px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 0 0 6px 6px; z-index: 1; }
+.skip:focus { top: 0; }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+code { background: var(--sheet); padding: .08em .35em; border-radius: 3px; }
+pre { background: var(--sheet); border-radius: 6px; padding: 14px 16px; overflow-x: auto; line-height: 1.45; margin: 0 0 1.2rem; }
+pre code { background: none; padding: 0; font-size: inherit; }
+hr { display: none; }
+.table { overflow-x: auto; margin: 0 0 1.3rem; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; color: var(--muted); border-bottom: 2px solid var(--ink); }
+td:first-child { white-space: nowrap; }
+.lede { margin-bottom: 1.6rem; }
+.status { background: var(--sheet); border-radius: 6px; padding: 12px 16px; }
+.status p { margin: 0; }
+.site { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; margin: 0 0 1.6rem; padding-bottom: .5rem; border-bottom: 2px solid var(--ink); }
+.site .home { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; color: var(--ink); text-decoration: none; }
+.site .home:hover { color: var(--hot-ink); background: none; }
+.site nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .92rem; }
+.site nav a { color: var(--ink); text-underline-offset: 3px; }
+.site nav a[aria-current] { text-decoration: none; color: var(--hot-ink); }
+a.home { color: inherit; text-decoration: none; }
+a.home:hover { background: none; color: var(--hot-ink); }
+main > a.home { display: inline-block; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 .4rem; }
+.callout { border-left: 4px solid var(--cool); background: var(--cool-t); padding: 10px 16px; margin: 0 0 1.2rem; max-width: 65ch; border-radius: 0 6px 6px 0; }
+.callout p { margin: 0; }
+details { background: var(--sheet); border-radius: 6px; padding: 0 16px; margin: 0 0 1.2rem; }
+details > summary { cursor: pointer; padding: 10px 0; }
+details[open] > summary { margin-bottom: .4rem; }
+details > :last-child { margin-bottom: 1rem; }
+.swatch { display: inline-block; width: .7em; height: .7em; margin-right: .4em; vertical-align: .02em; }
+nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 1.3rem; }
+.figs { display: flex; flex-wrap: wrap; gap: 20px; margin: .4rem 0 1.6rem; }
+figure { margin: 0; flex: 0 1 auto; }
+figure img { display: block; max-width: 100%; height: auto; }
+figure.shot img { width: 300px; image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 1px var(--rule); }
+figure.wide { flex-basis: 100%; }
+figure.wide img { width: 100%; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .4rem; max-width: 300px; }
+figure.wide figcaption { max-width: none; }
+nav.contents li { break-inside: avoid; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="page">
+<main id="content" tabindex="-1">
+<a class="home" href="../">OXO</a>
+<h1>GRIMOIRE OF OXO-48K</h1>
+<p>The Grimoire of OXO-48K was created by <strong>Kiko Schmellgurd</strong>. This is a port of his original browser app.</p>
+<p><strong>The Grimoire of OXO-48K</strong> is a 1-bit drum and melody machine for the M-VAVE FM-1, drawn as a page from an old witchcraft book. Two witches — <strong>Agatha</strong> (X / R, red, on the left) and <strong>Morwen</strong> (O / Y, plum, on the right) — play board games at a candlelit table, and their games make music of a single bit:</p>
+<ul><li><strong>Noughts and crosses</strong> writes the <strong>drum hits</strong>. When a game ends: Agatha wins → a beep, Morwen wins → a snare, a draw → a kick.</li><li><strong>Connect Four</strong> writes the <strong>melody</strong>. The row a disc lands in is the note (A, C, D, E, G, A from the bottom up); the column is its release in steps (½, 1, 2, 3, 4, 6, 8).</li></ul>
+<p>Every step is a 16th note. The candle's flame flares when a hit or note fires, and the witches' hands reach for each mark and disc they place. This is a port of the browser app; the assessment and the mapping are in <code>docs/PORT.md</code> at the repository root.</p>
+<div class="figs"><figure class="shot"><img src="img/screen-ready.png" alt="OXO-48K at rest: the witches, moon and candle above the table, the two boards, the step grid and the 1-bit scope" loading="lazy"><figcaption>OXO-48K at rest</figcaption></figure></div>
+<hr>
+<nav class="contents" aria-label="Contents"><h2 id="contents">Contents</h2>
+<ol><li><a href="#s1">Install</a></li><li><a href="#s2">The screens</a></li><li><a href="#s3">Controls</a></li><li><a href="#s4">The games and the pattern</a></li><li><a href="#s5">The engine</a></li><li><a href="#s6">Saving</a></li><li><a href="#s7">The screen reader</a></li><li><a href="#s8">Troubleshooting</a></li></ol>
+</nav>
+<hr>
+<h2 id="s1"><span class="num">1</span>Install</h2>
+<p>To try it first, open the emulator. It runs the same code in your browser, with sound.</p>
+<p>To install it from the browser, use Chrome or Edge. Connect the FM-1 by USB, open the installer and press Install. The browser asks once to allow MIDI, so allow it. Don't unplug the cable while it writes.</p>
+<p>To install it from a terminal, run <code>python3 tools/fm1_install.py oxo-VERSION.fwsc</code>.</p>
+<p>To go back to the stock firmware, use the installer's last section, which writes M-VAVE's own firmware back. For details, see felucca-bsp's <code>tools/fm1_rescue.sh</code>.</p>
+<hr>
+<h2 id="s2"><span class="num">2</span>The screens</h2>
+<p>The page is the browser app's own art, at 240 × 240: its witches, moon, candle and parchment, lettered in IM Fell. It is split across two screens, chosen with <strong>OCT- / OCT+</strong> (the app's message line says which, and turning the screen reader on reads the screen's name):</p>
+<ul><li><strong>The table</strong> (OCT-, the screen the FM-1 boots on): the witches, the boards, the messages and the key.</li><li><strong>The pattern</strong> (OCT+): the sequencer, given the whole page.</li></ul>
+<div class="figs"><figure class="shot"><img src="img/screen-ready.png" alt="OXO-48K&#x27;s table screen at rest: the witches, moon and candle above the table, the two boards and the readout" loading="lazy"><figcaption>OXO-48K at rest: the table screen</figcaption></figure></div>
+<p><strong>The table</strong> shows the witches and their games:</p>
+<ul><li><strong>The witches</strong>: Agatha on the left, Morwen on the right. Their arms rest at the table edge and sweep out to each mark and disc they place. The candle's flame flares while the current step has a hit or a note.</li><li><strong>The table</strong>: Noughts and crosses on the left (winning cells turn gold), Connect Four on the right (the last disc is ringed). A red rule under a board shows that the keys play on it.</li><li><strong>The readout</strong>: a parchment tag between the boards with the step now playing and the last note and its release.</li><li><strong>The hint</strong>: one line: whose turn it is or who won, or the last note during play; a control you move shows its new value here, in red, for a moment.</li><li><strong>The key</strong>, in two rows: how often Agatha has won (beep), Morwen has won (snare) and the games were drawn (kick), and how many Tune notes the pattern holds. The witch whose turn it is is marked with a <code>&gt;</code> and underlined. Choosing a square or column with the keys outlines it in red.</li></ul>
+<p><strong>The pattern</strong> shows the sequencer:</p>
+<ul><li><strong>The status line</strong> is anchored to the grid: the turn on the left, the last note on the right, under a rule with a diamond. A control's message (red) replaces it for a moment.</li><li><strong>The beats</strong>: I, II, III, IV above the four groups of four steps; the current beat is in dark ink.</li><li><strong>The pattern</strong>: Beep, Snare, Kick and Tune across 16 steps. Each track has its name and a colour bar on the left; empty steps are a faded outline, a hit or note a solid cell in the track's colour. The step now playing has a vermilion frame and triangle, and a sounding cell flashes a light inset.</li><li><strong>The wave</strong>: the scope, framed to the grid's width with a dotted midline; the beeper bit is only ever 0 or 1, so the trace is a square wave.</li></ul>
+<div class="figs"><figure class="shot"><img src="img/screen-playing.png" alt="OXO-48K playing: Agatha wins with a beep, the winning line gold, an arm reaching for a disc" loading="lazy"><figcaption>Agatha wins a game of noughts and crosses: a beep</figcaption></figure><figure class="shot"><img src="img/screen-pattern.png" alt="OXO-48K&#x27;s pattern screen while playing: the four tracks across sixteen steps, the step now playing outlined, the 1-bit scope below" loading="lazy"><figcaption>The pattern screen: the sequencer at full size</figcaption></figure></div>
+<hr>
+<h2 id="s3"><span class="num">3</span>Controls</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table: Controls (Control, What it does)"><table><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody><tr><td>SELECT</td><td>Tempo, 60–200 BPM (the step is a 16th note: <code>15 / bpm</code> seconds)</td></tr><tr><td>ALGO</td><td>Cunning, 0–100%: the chance a witch plays her best move</td></tr><tr><td>K1</td><td>Steps per mark, 1–4: how often a nought or a cross is played</td></tr><tr><td>K2</td><td>Steps per disc, 1–8: how often a disc is dropped</td></tr><tr><td>K3</td><td>Drum hits kept, 2–32: the pattern keeps the last N hits</td></tr><tr><td>K4</td><td>Notes kept, 1–16: the pattern keeps the last N notes</td></tr><tr><td>PLAY</td><td>Play / Stop. Starting resets to step 0 and fires step 0 at once (the first move and note sound immediately)</td></tr><tr><td>GLO</td><td><strong>Bind the Spell</strong>: freezes the pattern (the LED is lit while bound). The games go on and the wins count, but no hits or notes are written</td></tr><tr><td>HOME</td><td><strong>Banish</strong>: clears the hits, the notes and the win counters, and starts a fresh Connect Four game (the Noughts and Crosses game in progress is left alone)</td></tr><tr><td>SEQ</td><td>Which board the keys play on: OXO (Noughts and crosses squares) or TUNE (Connect Four columns). The board has a red rule under it, and the SEQ LED is lit for TUNE</td></tr><tr><td>the keys</td><td><strong>OXO</strong> (keys 0–8, F3 upward): square 1–9, row-major. <strong>TUNE</strong> (keys 0–6): column 1–7. While <strong>playing</strong>: the press chooses the next move (the witch plays that square or drops in that column at her next turn). While <strong>stopped</strong>: the move is played at once — in OXO the winner's hit is written at the next step, in TUNE the note is written at the next step (the entry cursor) and auditioned. The keys' LEDs mirror the pattern (see below)</td></tr><tr><td>the key LEDs</td><td><strong>Read-only mirror of the pattern</strong>, shown on both screens: the 16 white keys are steps 1–16, lit when the chosen track has a hit or note there (dim: the step now playing). The <strong>first four black keys</strong> choose the track: Beep, Snare, Kick, Tune (the chosen track's black key is lit). The keys never edit the pattern</td></tr><tr><td>OCT- / OCT+</td><td>The screen: <strong>OCT-</strong> the table (witches and games), <strong>OCT+</strong> the pattern (the sequencer grid and scope). The message line says SCREEN TABLE or SCREEN PATTERN</td></tr><tr><td>FX / ENV / LFO / EDIT</td><td>Audition <strong>Beep</strong> / <strong>Snare</strong> / <strong>Kick</strong> / <strong>Tune</strong> (the last melody note, or row 0 / column 2 if there is none)</td></tr><tr><td>SAVE</td><td>Store the settings and the pattern (the LED is lit while something has changed since the last save)</td></tr><tr><td>ARP, REC, PRESET</td><td>unused</td></tr></tbody></table></div>
+<p>A stopped audition sounds once (drums as on a hit, Tune for its release). Auditioning while playing fires the voice into the live beeper at once, as the browser's row labels do.</p>
+<div class="figs"><figure class="shot"><img src="img/screen-bound.png" alt="OXO-48K bound: Bind the Spell is on, the messages say (BOUND), the pattern is held" loading="lazy"><figcaption>Bind the Spell on: the pattern is held</figcaption></figure></div>
+<hr>
+<h2 id="s4"><span class="num">4</span>The games and the pattern</h2>
+<p><strong>Noughts and crosses.</strong> Agatha plays X, Morwen O; the first player alternates with each game. Every <em>steps per mark</em> steps one mark is played. A finished board stays up for one move, then a fresh game starts with the other witch first. When a game ends, a hit is written at that step at the <strong>winning square's pitch</strong>: <code>523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1568</code> Hz for squares 1–9 (row-major). The same pitch is the beep's frequency (Agatha's win) or the snare's voice identity (Morwen's win); a draw is the kick.</p>
+<p><strong>Connect Four.</strong> 7 columns × 6 rows, row 0 at the bottom. Agatha drops red, Morwen ochre; the first player alternates with each game. Every <em>steps per disc</em> steps a disc is dropped. Each disc writes one melody note at the current step: <strong>the row is the note</strong> — A 220, C 261.63, D 293.66, E 329.63, G 392, A 440 Hz from the bottom up — and <strong>the column is the release</strong> in steps: ½, 1, 2, 3, 4, 6, 8. One note per step: a newer disc in the same step replaces the note. The board clears after a win or a full board on the next move.</p>
+<p><strong>Cunning</strong> is how often a witch consults her skill: play a best move (Noughts: memoised minimax; Connect Four: win if you can, else block) instead of a random move. 0% is pure chance, 100% is perfect play.</p>
+<p><strong>Keeping.</strong> <em>Drum hits kept</em> trims the pattern to the last N hits; <em>notes kept</em> to the last N notes. Turning either knob trims at once. A hit is one (step, type). A note is one (step, row, column).</p>
+<p><strong>The step loop.</strong> At each step, if its wait has run out, a Noughts move is played (then the wait reloads with <em>steps per mark</em>); likewise a Connect Four disc (wait = <em>steps per disc</em>). Then every note due on the step and every hit due on the step are fired, notes first.</p>
+<div class="figs"><figure class="shot"><img src="img/screen-tune.png" alt="OXO-48K with the keys on TUNE: the Connect Four board outlined, the melody written" loading="lazy"><figcaption>TUNE: the keys choose Connect Four columns</figcaption></figure></div>
+<hr>
+<h2 id="s5"><span class="num">5</span>The engine</h2>
+<p>All sound is a single bit. One tick is 32 T-states of a 3.5 MHz Z80: <strong>109 375 ticks/s</strong>. Four voices can be alive at once — <strong>beep</strong>, <strong>snare</strong>, <strong>kick</strong>, <strong>tune</strong> — each advancing on every tick; the output bit is one voice's, picked round-robin every 4 ticks. Each voice is a pulse wave whose duty cycle narrows to nothing over its life:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: The engine (Voice, Frequency, Length, Duty, Extra)"><table><thead><tr><th>Voice</th><th>Frequency</th><th>Length</th><th>Duty</th><th>Extra</th></tr></thead><tbody><tr><td>Kick</td><td>45 + 160·e^(−n/109375/0.03) Hz</td><td>0.22 s</td><td>0.5·(1 − 0.85p²)</td><td>pitch drops</td></tr><tr><td>Snare</td><td>LFSR noise about 10 kHz</td><td>0.34 s</td><td>hold 0–11 ticks</td><td>15-bit LFSR (taps 0xB400); hold = ⌈11·(1−p)^1.6⌉ when the new bit is 1</td></tr><tr><td>Beep</td><td>the winning square's note</td><td>0.09 s</td><td>0.5·(1 − 0.85p)</td><td>Agatha's win</td></tr><tr><td>Tune</td><td>the row's note (220–440 Hz)</td><td>release × 15/bpm s</td><td>0.5·(1 − p)²</td><td>Connect Four</td></tr></tbody></table></div>
+<p>where <code>p = n / len</code> is the voice's life. Triggering a voice of a type replaces the previous one. 44.1 kHz output accumulates 109 375/44 100 ticks per sample, averages the bits in the sample and halves the result. Ticks are exact integer arithmetic. The browser's 30 Hz high-pass and 9 kHz low-pass clean-up filters are not reproduced.</p>
+<hr>
+<h2 id="s6"><span class="num">6</span>Saving</h2>
+<p>SAVE stores the settings and the pattern: all six sliders, Bind the Spell, the hits, the notes and the win counters. They come back at the next power-on. The games and the sequencer always boot stopped with the witches' tables fresh (the browser does not save the boards either). When <code>companion</code> is built in (it is), the saved settings are also a file a computer can read and write over USB.</p>
+<hr>
+<h2 id="s7"><span class="num">7</span>The screen reader</h2>
+<p>GRIMOIRE OF OXO-48K tells a screen reader what is on its screen, through the <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a>. When the reader starts listening it hears the name, whether it is playing, the tempo, Cunning, Bind, the screen (TABLE or PATTERN) and which board the keys are on; then each control reports what it did ("TEMPO 120", "KEYS TUNE", "SCREEN PATTERN", "SAVED"). The emulator does the same, with your own screen reader or its built-in voice.</p>
+<hr>
+<h2 id="s8"><span class="num">8</span>Troubleshooting</h2>
+<ul><li><strong>No sound.</strong> Check the FM-1's volume and MASTER. Press PLAY: stopped, the app is silent apart from auditions (FX, ENV, LFO, EDIT). While playing, the candle flares on sounding steps and the scope shows the 1-bit signal.</li><li><strong>Nothing is written to the pattern.</strong> Bind the Spell (GLO) may be on: the message says "(bound)". Press GLO again. Or <em>hits kept</em> / <em>notes kept</em> are small and old hits were trimmed.</li><li><strong>The keys do nothing.</strong> They play on the board with the red rule under it (SEQ says which when you press it) and only on free squares (OXO) or columns that are not full (TUNE). Press SEQ to switch boards.</li><li><strong>The pattern is frozen but the game continues.</strong> That is Bind the Spell: the witches keep playing and the win counters keep counting while the pattern is held.</li><li><strong>If the installer doesn't find the FM-1</strong>, use Chrome or Edge, and allow MIDI when the browser asks. Close any other programs that use the FM-1's USB port.</li><li><strong>If the FM-1 doesn't start after an install</strong>, it starts in SAFE MODE after two failed starts. USB works there, so the web installer can reach it: install again, or put the stock firmware back from the same page. For details, see felucca-bsp's <code>tools/fm1_rescue.sh</code>.</li></ul>
+<hr>
+<p>MPL-2.0. Built on fm1-base (Charles Vestal) and felucca-bsp; ported from the browser app <em>The Grimoire of OXO-48K</em>. M-VAVE and FM-1 are trademarks of their owners; this firmware is not affiliated with M-VAVE.</p>
+</main>
+</div>
+</body>
+</html>
