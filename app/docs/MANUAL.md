@@ -1,5 +1,7 @@
 # GRIMOIRE OF OXO-48K
 
+The Grimoire of OXO-48K was created by **Kiko Schmellgurd**. This is a port of his original browser app.
+
 **The Grimoire of OXO-48K** is a 1-bit drum and melody machine for the M-VAVE FM-1, drawn as a
 page from an old witchcraft book. Two witches — **Agatha** (X / R, red, on the left) and
 **Morwen** (O / Y, plum, on the right) — play board games at a candlelit table, and their games

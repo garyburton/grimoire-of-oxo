@@ -1,5 +1,7 @@
 # grimoire-of-oxo
 
+**The Grimoire of OXO-48K was created by Kiko Schmellgurd.** This is a port of his original browser app to the FM-1.
+
 **The Grimoire of OXO-48K** for the [M-VAVE FM-1](https://www.m-vave.com), built on
 [fm1-base](https://github.com/charlesvestal/fm1-base) — the same toolchain as
 [cammy-fm1](https://github.com/garyburton/cammy-fm1) and

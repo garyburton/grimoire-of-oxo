@@ -1,5 +1,7 @@
 # GRIMOIRE OF OXO-48K
 
+**The Grimoire of OXO-48K was created by Kiko Schmellgurd.** This is a port of his original browser app to the M-VAVE FM-1.
+
 The Grimoire of OXO-48K is a 1-bit drum and melody machine for the M-VAVE FM-1, drawn as a page
 from an old witchcraft book. Two witches play board games at a candlelit table: noughts and
 crosses writes drum hits into a 16-step loop (a win is a beep or a snare, a draw a kick), and
